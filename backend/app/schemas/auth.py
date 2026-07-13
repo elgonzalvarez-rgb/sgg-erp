@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class LoginRequest(BaseModel):
@@ -6,14 +6,19 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=6, max_length=128)
 
 
+class RoleSession(BaseModel):
+    id: int
+    code: str
+    name: str
+
+
 class UsuarioSesion(BaseModel):
     id: int
     nombre: str
     correo: EmailStr
-    rol: str
     activo: bool
-
-    model_config = ConfigDict(from_attributes=True)
+    role: RoleSession
+    permissions: list[str]
 
 
 class TokenResponse(BaseModel):

@@ -1,30 +1,22 @@
+from app.modules.security.models import Permission, Role, role_permissions
+
 from .cliente import Cliente
-from .vehiculo import Vehiculo
-from .usuario import Usuario
-from .orden_trabajo import OrdenTrabajo
+from .factura import Factura
 from .historial_ot import HistorialOT
+from .mano_obra_ot import ManoObraOT
+from .orden_trabajo import OrdenTrabajo
+from .plan_mantenimiento import PlanMantenimiento
+from .programacion_mantenimiento import ProgramacionMantenimiento
 from .recepcion_ot import RecepcionOT
 from .repuesto import Repuesto
 from .repuesto_ot import RepuestoOT
-from .mano_obra_ot import ManoObraOT
 from .servicio_ot import ServicioOT
-from .factura import Factura
-
-from .plan_mantenimiento import PlanMantenimiento
-from .programacion_mantenimiento import ProgramacionMantenimiento
+from .usuario import Usuario
+from .vehiculo import Vehiculo
 
 __all__ = [
-    "Cliente",
-    "Vehiculo",
-    "Usuario",
-    "OrdenTrabajo",
-    "HistorialOT",
-    "RecepcionOT",
-    "Repuesto",
-    "RepuestoOT",
-    "ManoObraOT",
-    "ServicioOT",
-    "Factura",
-    "PlanMantenimiento",
+    "Permission", "Role", "role_permissions", "Cliente", "Vehiculo", "Usuario",
+    "OrdenTrabajo", "HistorialOT", "RecepcionOT", "Repuesto", "RepuestoOT",
+    "ManoObraOT", "ServicioOT", "Factura", "PlanMantenimiento",
     "ProgramacionMantenimiento",
 ]

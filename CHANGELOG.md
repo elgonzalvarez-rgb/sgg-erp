@@ -9,3 +9,14 @@
 - Layout principal con información de sesión y cierre de sesión.
 - Página 404.
 - Scripts de instalación, creación de administrador e inicio local en Windows.
+
+## [2.2.0] - 2026-07-12
+### Added
+- Arquitectura modular inicial para seguridad y usuarios.
+- RBAC con roles, permisos y asignación de permisos por rol.
+- Migración Alembic para seguridad comercial.
+- Menú React condicionado por permisos.
+
+### Changed
+- `/auth/me` ahora devuelve rol y permisos efectivos.
+- Rutas principales requieren autenticación y permiso de módulo.

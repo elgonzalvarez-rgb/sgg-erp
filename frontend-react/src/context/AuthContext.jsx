@@ -15,18 +15,10 @@ export function AuthProvider({ children }) {
 
   const cargarSesion = useCallback(async () => {
     const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const data = await obtenerUsuarioActual();
-      setUsuario(data);
-    } catch {
-      logout();
-    } finally {
-      setLoading(false);
-    }
+    if (!token) { setLoading(false); return; }
+    try { setUsuario(await obtenerUsuarioActual()); }
+    catch { logout(); }
+    finally { setLoading(false); }
   }, [logout]);
 
   useEffect(() => {
@@ -42,10 +34,14 @@ export function AuthProvider({ children }) {
     return data.usuario;
   }, []);
 
-  const value = useMemo(
-    () => ({ usuario, loading, autenticado: Boolean(usuario), login, logout }),
-    [usuario, loading, login, logout],
+  const hasPermission = useCallback(
+    (permission) => Boolean(usuario?.permissions?.includes(permission)),
+    [usuario],
   );
+
+  const value = useMemo(() => ({
+    usuario, loading, autenticado: Boolean(usuario), login, logout, hasPermission,
+  }), [usuario, loading, login, logout, hasPermission]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

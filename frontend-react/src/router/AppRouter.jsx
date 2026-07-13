@@ -3,6 +3,7 @@ import { CircularProgress, Stack } from "@mui/material";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Login from "../auth/Login";
 import PrivateRoute from "../auth/PrivateRoute";
+import PermissionRoute from "../auth/PermissionRoute";
 import MainLayout from "../components/layouts/MainLayout";
 
 const Dashboard = lazy(() => import("../pages/Dashboard/Dashboard"));
@@ -18,6 +19,7 @@ const VehiculoDetalle = lazy(() => import("../pages/vehiculos/VehiculoDetalle"))
 const InventarioPage = lazy(() => import("../pages/inventario/InventarioPage"));
 const NuevoRepuesto = lazy(() => import("../pages/inventario/NuevoRepuesto"));
 const EditarRepuesto = lazy(() => import("../pages/inventario/EditarRepuesto"));
+const Usuarios = lazy(() => import("../pages/Usuarios"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 
 function Loader() {
@@ -45,6 +47,7 @@ export default function AppRouter() {
               <Route path="inventario" element={<InventarioPage />} />
               <Route path="inventario/nuevo" element={<NuevoRepuesto />} />
               <Route path="inventario/editar/:id" element={<EditarRepuesto />} />
+              <Route element={<PermissionRoute permission="users.view" />}><Route path="usuarios" element={<Usuarios />} /></Route>
               <Route path="*" element={<NotFound />} />
             </Route>
           </Route>

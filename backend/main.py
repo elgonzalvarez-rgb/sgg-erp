@@ -26,7 +26,8 @@ from app.routes.recepcion_ot import router as recepcion_ot_router
 from app.routes.repuesto import router as repuesto_router
 from app.routes.repuesto_ot import router as repuesto_ot_router
 from app.routes.servicio_ot import router as servicio_ot_router
-from app.routes.usuario import router as usuario_router
+from app.modules.security.api import router as security_router
+from app.modules.users.api import router as usuario_router
 from app.routes.vehiculos import router as vehiculo_router
 
 logging.basicConfig(
@@ -78,6 +79,7 @@ register_exception_handlers(app)
 
 routers = (
     auth_router,
+    security_router,
     usuario_router,
     cliente_router,
     vehiculo_router,
