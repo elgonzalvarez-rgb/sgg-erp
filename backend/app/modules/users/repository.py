@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.usuario import Usuario
@@ -9,8 +9,31 @@ class UserRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def list(self) -> list[Usuario]:
-        stmt = select(Usuario).options(selectinload(Usuario.role)).order_by(Usuario.nombre)
+    def list(
+        self,
+        *,
+        query: str | None = None,
+        role_code: str | None = None,
+        active: bool | None = None,
+    ) -> list[Usuario]:
+        stmt = (
+            select(Usuario)
+            .options(selectinload(Usuario.role))
+            .join(Role, Usuario.role_id == Role.id)
+            .order_by(Usuario.nombre)
+        )
+        if query:
+            term = f"%{query.strip().lower()}%"
+            stmt = stmt.where(
+                or_(
+                    func.lower(Usuario.nombre).like(term),
+                    func.lower(Usuario.correo).like(term),
+                )
+            )
+        if role_code:
+            stmt = stmt.where(func.upper(Role.code) == role_code.strip().upper())
+        if active is not None:
+            stmt = stmt.where(Usuario.activo.is_(active))
         return list(self.db.scalars(stmt).all())
 
     def get(self, user_id: int) -> Usuario | None:

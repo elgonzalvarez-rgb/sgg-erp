@@ -39,6 +39,7 @@ PERMISSIONS: tuple[PermissionDefinition, ...] = (
     PermissionDefinition("vehicles.update", "Editar vehículos y activos", "vehicles"),
     PermissionDefinition("receptions.view", "Ver recepciones", "receptions"),
     PermissionDefinition("receptions.manage", "Administrar recepciones", "receptions"),
+    PermissionDefinition("receptions.cancel", "Cancelar recepciones", "receptions"),
     PermissionDefinition("work_orders.view", "Ver órdenes de trabajo", "work_orders"),
     PermissionDefinition("work_orders.create", "Crear órdenes de trabajo", "work_orders"),
     PermissionDefinition("work_orders.update", "Editar órdenes de trabajo", "work_orders"),
@@ -56,7 +57,7 @@ ROLE_PERMISSION_CODES: dict[str, set[str]] = {
     "SUPERVISOR": {
         "dashboard.view", "users.view", "clients.view", "clients.create", "clients.update",
         "vehicles.view", "vehicles.create", "vehicles.update", "receptions.view",
-        "receptions.manage", "work_orders.view", "work_orders.create", "work_orders.update",
+        "receptions.manage", "receptions.cancel", "work_orders.view", "work_orders.create", "work_orders.update",
         "work_orders.close", "inventory.view", "maintenance.view", "maintenance.manage",
         "reports.view",
     },

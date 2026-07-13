@@ -20,3 +20,9 @@
 ### Changed
 - `/auth/me` ahora devuelve rol y permisos efectivos.
 - Rutas principales requieren autenticación y permiso de módulo.
+
+## Sprint 4.1 — Recepción Inteligente (infraestructura)
+- Nuevo módulo modular de recepciones.
+- Correlativos REC y OT mediante secuencias PostgreSQL.
+- Checklist, accesorios y creación transaccional de OT.
+- Endpoints protegidos por RBAC.

@@ -1,11 +1,18 @@
-SGG ERP — Sprint 2.2 Seguridad RBAC
+SGG ERP - SPRINT 4.2 RECEPCION INTELIGENTE FRONTEND
 
-1. Detén backend y frontend.
-2. Copia el contenido de esta carpeta sobre C:\Users\elgon\Desktop\SGG.
-3. Acepta reemplazar los archivos existentes.
-4. Desde la raíz ejecuta: scripts\aplicar_sprint_2_2.bat
-5. Inicia backend y frontend.
-6. Cierra sesión y vuelve a ingresar.
-7. Prueba /auth/me, /security/roles y /security/permissions desde Swagger.
+1. Detener el frontend con Ctrl+C.
+2. Copiar el contenido de esta carpeta sobre C:\Users\elgon\Desktop\SGG.
+3. Aceptar reemplazar AppRouter.jsx y RecepcionPage.jsx.
+4. No ejecutar Alembic: este sprint no modifica la base de datos.
+5. Iniciar frontend:
+   cd /d C:\Users\elgon\Desktop\SGG\frontend-react
+   npm run dev
+6. Ingresar nuevamente y abrir Recepción.
 
-No se incluye ni reemplaza backend\.env, backend\venv ni frontend-react\node_modules.
+Archivos incluidos:
+- frontend-react\src\api\receptionsApi.js
+- frontend-react\src\pages\recepcion\RecepcionPage.jsx
+- frontend-react\src\router\AppRouter.jsx
+- docs\SPRINT_4_2_RECEPCION_FRONTEND.md
+
+Validación realizada: npm run build exitoso.

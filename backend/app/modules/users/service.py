@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ConflictException, NotFoundException
+from app.core.exceptions import BadRequestException, ConflictException, NotFoundException
 from app.core.security import hash_password
 from app.models.usuario import Usuario
 from app.modules.security.repository import SecurityRepository
@@ -27,8 +27,17 @@ class UserService:
             last_login=user.ultimo_login,
         )
 
-    def list(self) -> list[UserRead]:
-        return [self._to_read(user) for user in self.users.list()]
+    def list(
+        self,
+        *,
+        query: str | None = None,
+        role_code: str | None = None,
+        active: bool | None = None,
+    ) -> list[UserRead]:
+        return [
+            self._to_read(user)
+            for user in self.users.list(query=query, role_code=role_code, active=active)
+        ]
 
     def get(self, user_id: int) -> UserRead:
         user = self.users.get(user_id)
@@ -86,3 +95,29 @@ class UserService:
             self.users.rollback()
             raise
         return self._to_read(user)
+
+    def change_status(self, user_id: int, active: bool, *, current_user_id: int) -> UserRead:
+        user = self.users.get(user_id)
+        if user is None:
+            raise NotFoundException("Usuario", user_id)
+        if user.id == current_user_id and not active:
+            raise BadRequestException("No puedes desactivar tu propia cuenta.")
+        user.activo = active
+        try:
+            self.users.commit()
+            self.db.refresh(user)
+        except Exception:
+            self.users.rollback()
+            raise
+        return self._to_read(user)
+
+    def reset_password(self, user_id: int, new_password: str) -> None:
+        user = self.users.get(user_id)
+        if user is None:
+            raise NotFoundException("Usuario", user_id)
+        user.password = hash_password(new_password)
+        try:
+            self.users.commit()
+        except Exception:
+            self.users.rollback()
+            raise

@@ -21,6 +21,14 @@ class UserUpdate(BaseModel):
     active: bool | None = None
 
 
+class UserStatusUpdate(BaseModel):
+    active: bool
+
+
+class UserPasswordReset(BaseModel):
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class UserRead(BaseModel):
     id: int
     name: str

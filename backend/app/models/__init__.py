@@ -1,4 +1,5 @@
 from app.modules.security.models import Permission, Role, role_permissions
+from app.modules.receptions.models import Reception, ReceptionAccessory, ReceptionChecklistItem
 
 from .cliente import Cliente
 from .factura import Factura
@@ -18,5 +19,6 @@ __all__ = [
     "Permission", "Role", "role_permissions", "Cliente", "Vehiculo", "Usuario",
     "OrdenTrabajo", "HistorialOT", "RecepcionOT", "Repuesto", "RepuestoOT",
     "ManoObraOT", "ServicioOT", "Factura", "PlanMantenimiento",
-    "ProgramacionMantenimiento",
+    "ProgramacionMantenimiento", "Reception", "ReceptionChecklistItem",
+    "ReceptionAccessory",
 ]
