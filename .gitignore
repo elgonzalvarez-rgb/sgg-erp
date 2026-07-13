@@ -1,0 +1,49 @@
+# Virtual Environment
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Environment
+.env
+
+# VSCode
+.vscode/
+
+# PyCharm
+.idea/
+
+# Logs
+logs/
+*.log
+
+# SQLite
+*.db
+*.sqlite3
+
+# Pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Alembic
+migrations/__pycache__/
+
+# Windows
+Thumbs.db
+
+# macOS
+.DS_Store
+# Node
+node_modules/
+dist/
+
+# Docker local overrides
+docker-compose.override.yml
+
+# Generated reports
+coverage.xml
+junit.xml

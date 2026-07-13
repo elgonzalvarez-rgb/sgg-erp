@@ -1,0 +1,55 @@
+import { lazy, Suspense } from "react";
+import { CircularProgress, Stack } from "@mui/material";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import Login from "../auth/Login";
+import PrivateRoute from "../auth/PrivateRoute";
+import MainLayout from "../components/layouts/MainLayout";
+
+const Dashboard = lazy(() => import("../pages/Dashboard/Dashboard"));
+const RecepcionPage = lazy(() => import("../pages/recepcion/RecepcionPage"));
+const OrdenTrabajoPage = lazy(() => import("../pages/ot/OrdenTrabajoPage"));
+const NuevaOT = lazy(() => import("../pages/ot/NuevaOT"));
+const ClientesPage = lazy(() => import("../pages/clientes/ClientesPage"));
+const NuevoCliente = lazy(() => import("../pages/clientes/NuevoCliente"));
+const VehiculosPage = lazy(() => import("../pages/vehiculos/VehiculosPage"));
+const NuevoVehiculo = lazy(() => import("../pages/vehiculos/NuevoVehiculo"));
+const EditarVehiculo = lazy(() => import("../pages/vehiculos/EditarVehiculo"));
+const VehiculoDetalle = lazy(() => import("../pages/vehiculos/VehiculoDetalle"));
+const InventarioPage = lazy(() => import("../pages/inventario/InventarioPage"));
+const NuevoRepuesto = lazy(() => import("../pages/inventario/NuevoRepuesto"));
+const EditarRepuesto = lazy(() => import("../pages/inventario/EditarRepuesto"));
+const NotFound = lazy(() => import("../pages/NotFound"));
+
+function Loader() {
+  return <Stack minHeight="50vh" alignItems="center" justifyContent="center"><CircularProgress /></Stack>;
+}
+
+export default function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<Loader />}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<PrivateRoute />}>
+            <Route element={<MainLayout />}>
+              <Route index element={<Dashboard />} />
+              <Route path="recepcion" element={<RecepcionPage />} />
+              <Route path="ot" element={<OrdenTrabajoPage />} />
+              <Route path="ot/nueva" element={<NuevaOT />} />
+              <Route path="clientes" element={<ClientesPage />} />
+              <Route path="clientes/nuevo" element={<NuevoCliente />} />
+              <Route path="vehiculos" element={<VehiculosPage />} />
+              <Route path="vehiculos/nuevo" element={<NuevoVehiculo />} />
+              <Route path="vehiculos/editar/:id" element={<EditarVehiculo />} />
+              <Route path="vehiculos/:id" element={<VehiculoDetalle />} />
+              <Route path="inventario" element={<InventarioPage />} />
+              <Route path="inventario/nuevo" element={<NuevoRepuesto />} />
+              <Route path="inventario/editar/:id" element={<EditarRepuesto />} />
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Route>
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  );
+}
