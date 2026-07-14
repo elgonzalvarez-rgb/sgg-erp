@@ -30,8 +30,12 @@ const RecepcionPage = lazy(() =>
   import("../pages/recepcion/RecepcionPage"),
 );
 
-const OrdenTrabajoPage = lazy(() =>
-  import("../pages/ot/OrdenTrabajoPage"),
+const OrdenesPage = lazy(() =>
+  import("../pages/ordenes/OrdenesPage"),
+);
+
+const OrdenDetallePage = lazy(() =>
+  import("../pages/ordenes/OrdenDetallePage"),
 );
 
 const NuevaOT = lazy(() =>
@@ -126,14 +130,31 @@ export default function AppRouter() {
               </Route>
 
               <Route
-                path="ot"
-                element={<OrdenTrabajoPage />}
-              />
+                element={
+                  <PermissionRoute permission="work_orders.view" />
+                }
+              >
+                <Route
+                  path="ot"
+                  element={<OrdenesPage />}
+                />
+
+                <Route
+                  path="ot/:id"
+                  element={<OrdenDetallePage />}
+                />
+              </Route>
 
               <Route
-                path="ot/nueva"
-                element={<NuevaOT />}
-              />
+                element={
+                  <PermissionRoute permission="work_orders.create" />
+                }
+              >
+                <Route
+                  path="ot/nueva"
+                  element={<NuevaOT />}
+                />
+              </Route>
 
               <Route
                 path="clientes"

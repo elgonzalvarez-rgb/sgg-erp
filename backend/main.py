@@ -29,6 +29,7 @@ from app.routes.servicio_ot import router as servicio_ot_router
 from app.modules.security.api import router as security_router
 from app.modules.receptions.api import router as receptions_router
 from app.modules.users.api import router as usuario_router
+from app.modules.work_orders.api import router as work_orders_router
 from app.routes.vehiculos import router as vehiculo_router
 
 logging.basicConfig(
@@ -82,6 +83,7 @@ routers = (
     auth_router,
     security_router,
     receptions_router,
+    work_orders_router,
     usuario_router,
     cliente_router,
     vehiculo_router,

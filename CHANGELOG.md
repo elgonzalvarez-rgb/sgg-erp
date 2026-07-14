@@ -26,3 +26,11 @@
 - Correlativos REC y OT mediante secuencias PostgreSQL.
 - Checklist, accesorios y creación transaccional de OT.
 - Endpoints protegidos por RBAC.
+
+## Sprint 5.1 — Órdenes de Trabajo operativas
+
+- Nuevo módulo backend `app.modules.work_orders`.
+- Panel React de órdenes con filtros y navegación al detalle.
+- Asignación de mecánicos, diagnóstico y flujo controlado de estados.
+- Historial auditable de eventos de OT.
+- Corrección de relaciones SQLAlchemy entre Usuario y OrdenTrabajo.

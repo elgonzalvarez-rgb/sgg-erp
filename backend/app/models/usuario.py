@@ -25,4 +25,8 @@ class Usuario(Base):
     ultimo_login = Column(DateTime(timezone=True), nullable=True)
 
     role = relationship("Role", back_populates="users", lazy="selectin")
-    ordenes = relationship("OrdenTrabajo", foreign_keys="OrdenTrabajo.mecanico_id")
+    ordenes = relationship(
+        "OrdenTrabajo",
+        foreign_keys="OrdenTrabajo.mecanico_id",
+        back_populates="mecanico",
+    )

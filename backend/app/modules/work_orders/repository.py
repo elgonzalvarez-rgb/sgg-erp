@@ -1,0 +1,92 @@
+from sqlalchemy import Select, or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.models.cliente import Cliente
+from app.models.historial_ot import HistorialOT
+from app.models.orden_trabajo import OrdenTrabajo
+from app.models.usuario import Usuario
+from app.models.vehiculo import Vehiculo
+from app.modules.security.models import Role
+
+
+class WorkOrderRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    @staticmethod
+    def _summary_options():
+        return (
+            selectinload(OrdenTrabajo.cliente),
+            selectinload(OrdenTrabajo.vehiculo),
+            selectinload(OrdenTrabajo.mecanico),
+        )
+
+    @staticmethod
+    def _detail_options():
+        return (
+            *WorkOrderRepository._summary_options(),
+            selectinload(OrdenTrabajo.historial).selectinload(HistorialOT.usuario),
+        )
+
+    def list(
+        self,
+        *,
+        query: str | None = None,
+        status: str | None = None,
+        priority: str | None = None,
+        mechanic_id: int | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[OrdenTrabajo]:
+        stmt: Select = select(OrdenTrabajo).options(*self._summary_options())
+        if query:
+            pattern = f"%{query.strip()}%"
+            stmt = (
+                stmt.join(Cliente, Cliente.id == OrdenTrabajo.cliente_id)
+                .join(Vehiculo, Vehiculo.id == OrdenTrabajo.vehiculo_id)
+                .where(
+                    or_(
+                        OrdenTrabajo.numero_ot.ilike(pattern),
+                        Cliente.nombre.ilike(pattern),
+                        Vehiculo.patente.ilike(pattern),
+                        Vehiculo.marca.ilike(pattern),
+                        Vehiculo.modelo.ilike(pattern),
+                    )
+                )
+            )
+        if status:
+            stmt = stmt.where(OrdenTrabajo.estado == status)
+        if priority:
+            stmt = stmt.where(OrdenTrabajo.prioridad == priority)
+        if mechanic_id:
+            stmt = stmt.where(OrdenTrabajo.mecanico_id == mechanic_id)
+        stmt = stmt.order_by(OrdenTrabajo.fecha_ingreso.desc(), OrdenTrabajo.id.desc())
+        stmt = stmt.limit(limit).offset(offset)
+        return list(self.db.scalars(stmt).unique().all())
+
+    def get(self, work_order_id: int) -> OrdenTrabajo | None:
+        stmt = (
+            select(OrdenTrabajo)
+            .options(*self._detail_options())
+            .where(OrdenTrabajo.id == work_order_id)
+        )
+        return self.db.scalar(stmt)
+
+    def get_user(self, user_id: int) -> Usuario | None:
+        return self.db.get(Usuario, user_id)
+
+    def list_mechanics(self) -> list[Usuario]:
+        stmt = (
+            select(Usuario)
+            .join(Role, Role.id == Usuario.role_id)
+            .where(Usuario.activo.is_(True), Role.code == "MECHANIC")
+            .order_by(Usuario.nombre)
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def add_history(self, history: HistorialOT) -> None:
+        self.db.add(history)
+
+    def refresh(self, work_order: OrdenTrabajo) -> OrdenTrabajo:
+        self.db.refresh(work_order)
+        return self.get(work_order.id) or work_order

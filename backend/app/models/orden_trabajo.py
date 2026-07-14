@@ -173,6 +173,8 @@ class OrdenTrabajo(Base):
 
     mecanico = relationship(
         "Usuario",
+        foreign_keys=[mecanico_id],
+        back_populates="ordenes",
     )
 
     historial = relationship(

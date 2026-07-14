@@ -1,0 +1,25 @@
+SGG ERP — SPRINT 5.1 ÓRDENES DE TRABAJO
+
+1. Detén backend y frontend.
+2. Copia todo el contenido de esta carpeta sobre C:\Users\elgon\Desktop\SGG
+3. Acepta combinar carpetas y reemplazar archivos.
+4. No ejecuta migraciones: reutiliza las tablas existentes.
+5. Ejecuta desde la raíz:
+   scripts\aplicar_sprint_5_1.bat
+6. Inicia backend:
+   cd /d C:\Users\elgon\Desktop\SGG\backend
+   venv\Scripts\activate.bat
+   python -m uvicorn main:app --reload
+7. Inicia frontend:
+   cd /d C:\Users\elgon\Desktop\SGG\frontend-react
+   npm run dev
+8. Abre http://localhost:5173/ot
+
+Pruebas:
+- Swagger debe mostrar “Órdenes de Trabajo 5.1”.
+- GET /work-orders/ debe mostrar OT-000004.
+- Abrir la OT desde React.
+- Asignar un mecánico.
+- Cambiar Recepción -> Diagnóstico.
+- Guardar diagnóstico.
+- Confirmar eventos en Historial.
