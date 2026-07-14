@@ -82,7 +82,8 @@ export default function OrdenDetallePage() {
   const [partOpen, setPartOpen] = useState(false);
   const [mechanicId, setMechanicId] = useState("");
   const [nextStatus, setNextStatus] = useState("");
-  const [comment, setComment] = useState("");
+  const [mechanicComment, setMechanicComment] = useState("");
+  const [statusComment, setStatusComment] = useState("");
   const [diagnosis, setDiagnosis] = useState("");
   const [observations, setObservations] = useState("");
   const [discount, setDiscount] = useState(0);
@@ -112,15 +113,34 @@ export default function OrdenDetallePage() {
     load();
   }, [load]);
 
-  const transitions = useMemo(() => TRANSITIONS[ot?.estado] || [], [ot?.estado]);
+  const transitions = useMemo(
+    () => TRANSITIONS[ot?.estado] || [],
+    [ot?.estado],
+  );
+
+  const diagnosisDirty = useMemo(() => {
+    if (!ot) return false;
+
+    return (
+      diagnosis.trim() !== (ot.diagnostico || "").trim()
+      || observations.trim() !== (ot.observaciones || "").trim()
+    );
+  }, [diagnosis, observations, ot]);
 
   async function action(fn, success) {
     setSaving(true);
     try {
       const updated = await fn();
       setOt(updated);
+      setMechanicId(updated.mecanico?.id || "");
+      setDiagnosis(updated.diagnostico || "");
+      setObservations(updated.observaciones || "");
       setDiscount(updated.descuento || 0);
-      setNotice({ open: true, severity: "success", message: success });
+      setNotice({
+        open: true,
+        severity: "success",
+        message: success,
+      });
       return true;
     } catch (error) {
       setNotice({ open: true, severity: "error", message: msg(error, "No fue posible completar la operación.") });
@@ -156,8 +176,16 @@ export default function OrdenDetallePage() {
         <Stack sx={{ flexDirection: "row", flexWrap: "wrap", gap: 1 }}>
           <Chip color="info" label={ot.estado} />
           <Chip variant="outlined" label={ot.prioridad} />
-          <Button variant="outlined" startIcon={<EngineeringIcon />} onClick={() => setMechanicOpen(true)}>
-            Asignar mecánico
+          <Button
+            variant="outlined"
+            startIcon={<EngineeringIcon />}
+            onClick={() => {
+              setMechanicId(ot.mecanico?.id || "");
+              setMechanicComment("");
+              setMechanicOpen(true);
+            }}
+          >
+            {ot.mecanico ? "Reasignar mecánico" : "Asignar mecánico"}
           </Button>
           <Button variant="contained" startIcon={<SyncAltIcon />} disabled={!transitions.length} onClick={() => setStatusOpen(true)}>
             Cambiar estado
@@ -187,7 +215,28 @@ export default function OrdenDetallePage() {
               <TextField fullWidth multiline minRows={5} label="Diagnóstico" value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} sx={{ mb: 2 }} />
               <TextField fullWidth multiline minRows={3} label="Observaciones" value={observations} onChange={(e) => setObservations(e.target.value)} />
               <Stack sx={{ alignItems: "flex-end", mt: 2 }}>
-                <Button variant="contained" startIcon={<SaveIcon />} disabled={saving || diagnosis.trim().length < 3} onClick={() => action(() => actualizarDiagnostico(id, { diagnostico: diagnosis, observaciones: observations || null }), "Diagnóstico actualizado.")}>Guardar diagnóstico</Button>
+                <Button
+                  variant="contained"
+                  startIcon={
+                    saving
+                      ? <CircularProgress size={18} color="inherit" />
+                      : <SaveIcon />
+                  }
+                  disabled={
+                    saving
+                    || diagnosis.trim().length < 3
+                    || !diagnosisDirty
+                  }
+                  onClick={() => action(
+                    () => actualizarDiagnostico(id, {
+                      diagnostico: diagnosis.trim(),
+                      observaciones: observations.trim() || null,
+                    }),
+                    "Diagnóstico e historial actualizados.",
+                  )}
+                >
+                  Guardar diagnóstico
+                </Button>
               </Stack>
             </CardContent>
           </Card>
@@ -264,7 +313,12 @@ export default function OrdenDetallePage() {
               <Stack sx={{ gap: 2 }}>
                 {ot.historial?.length ? [...ot.historial].sort((a, b) => new Date(b.fecha) - new Date(a.fecha)).map((h) => (
                   <Box key={h.id} sx={{ borderLeft: "3px solid", borderColor: "primary.main", pl: 2 }}>
-                    <Typography sx={{ fontWeight: 600 }}>{h.accion.replaceAll("_", " ")}</Typography>
+                    <Typography sx={{ fontWeight: 600 }}>
+                      {h.accion
+                        .replaceAll("_", " ")
+                        .toLocaleLowerCase("es-CL")
+                        .replace(/^./, (letter) => letter.toUpperCase())}
+                    </Typography>
                     <Typography variant="body2">{h.estado_anterior && h.estado_nuevo ? `${h.estado_anterior} → ${h.estado_nuevo}` : h.comentario || "Sin comentario"}</Typography>
                     <Typography variant="caption" color="text.secondary">{new Date(h.fecha).toLocaleString("es-CL")} · {h.usuario?.nombre || "Sistema"}</Typography>
                   </Box>
@@ -276,18 +330,47 @@ export default function OrdenDetallePage() {
       </Stack>
 
       <Dialog open={mechanicOpen} onClose={() => setMechanicOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Asignar mecánico</DialogTitle>
+        <DialogTitle>{ot.mecanico ? "Reasignar mecánico" : "Asignar mecánico"}</DialogTitle>
         <DialogContent>
           <FormControl fullWidth sx={{ mt: 1 }}><InputLabel>Mecánico</InputLabel><Select label="Mecánico" value={mechanicId} onChange={(e) => setMechanicId(e.target.value)}><MenuItem value="">Sin asignar</MenuItem>{mecanicos.map((m) => <MenuItem key={m.id} value={m.id}>{m.nombre} · {m.correo}</MenuItem>)}</Select></FormControl>
-          <TextField fullWidth multiline minRows={2} label="Comentario" value={comment} onChange={(e) => setComment(e.target.value)} sx={{ mt: 2 }} />
+          <TextField fullWidth multiline minRows={2} label="Comentario" value={mechanicComment} onChange={(e) => setMechanicComment(e.target.value)} sx={{ mt: 2 }} />
         </DialogContent>
-        <DialogActions><Button onClick={() => setMechanicOpen(false)}>Cancelar</Button><Button variant="contained" disabled={saving} onClick={async () => { if (await action(() => asignarMecanico(id, { mecanico_id: mechanicId ? Number(mechanicId) : null, comentario: comment || null }), "Asignación actualizada.")) { setMechanicOpen(false); setComment(""); } }}>Guardar</Button></DialogActions>
+        <DialogActions><Button onClick={() => setMechanicOpen(false)}>Cancelar</Button><Button variant="contained" disabled={saving} onClick={async () => {
+          const ok = await action(
+            () => asignarMecanico(id, {
+              mecanico_id: mechanicId ? Number(mechanicId) : null,
+              comentario: mechanicComment.trim() || null,
+            }),
+            mechanicId
+              ? "Mecánico asignado e historial actualizado."
+              : "Asignación removida e historial actualizado.",
+          );
+
+          if (ok) {
+            setMechanicOpen(false);
+            setMechanicComment("");
+          }
+        }}>Guardar</Button></DialogActions>
       </Dialog>
 
       <Dialog open={statusOpen} onClose={() => setStatusOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Cambiar estado</DialogTitle>
-        <DialogContent><FormControl fullWidth sx={{ mt: 1 }}><InputLabel>Nuevo estado</InputLabel><Select label="Nuevo estado" value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>{transitions.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}</Select></FormControl><TextField fullWidth multiline minRows={3} label="Comentario del cambio" value={comment} onChange={(e) => setComment(e.target.value)} sx={{ mt: 2 }} /></DialogContent>
-        <DialogActions><Button onClick={() => setStatusOpen(false)}>Cancelar</Button><Button variant="contained" disabled={saving || !nextStatus} onClick={async () => { if (await action(() => cambiarEstadoOrden(id, { estado: nextStatus, comentario: comment || null }), "Estado actualizado.")) { setStatusOpen(false); setNextStatus(""); setComment(""); } }}>Cambiar estado</Button></DialogActions>
+        <DialogContent><FormControl fullWidth sx={{ mt: 1 }}><InputLabel>Nuevo estado</InputLabel><Select label="Nuevo estado" value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>{transitions.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}</Select></FormControl><TextField fullWidth multiline minRows={3} label="Comentario del cambio" value={statusComment} onChange={(e) => setStatusComment(e.target.value)} sx={{ mt: 2 }} /></DialogContent>
+        <DialogActions><Button onClick={() => setStatusOpen(false)}>Cancelar</Button><Button variant="contained" disabled={saving || !nextStatus} onClick={async () => {
+          const ok = await action(
+            () => cambiarEstadoOrden(id, {
+              estado: nextStatus,
+              comentario: statusComment.trim() || null,
+            }),
+            "Estado actualizado.",
+          );
+
+          if (ok) {
+            setStatusOpen(false);
+            setNextStatus("");
+            setStatusComment("");
+          }
+        }}>Cambiar estado</Button></DialogActions>
       </Dialog>
 
       <Dialog open={laborOpen} onClose={() => setLaborOpen(false)} fullWidth maxWidth="sm">

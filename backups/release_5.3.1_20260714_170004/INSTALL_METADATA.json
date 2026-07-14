@@ -1,0 +1,15 @@
+{
+  "release": "5.3.1",
+  "project_root": "C:\\Users\\elgon\\Desktop\\SGG",
+  "installed_files": [
+    "backend/app/modules/work_orders/api.py",
+    "backend/app/modules/work_orders/repository.py",
+    "backend/app/modules/work_orders/schemas.py",
+    "backend/app/modules/work_orders/service.py",
+    "backend/tests/test_work_orders_5_3_1.py",
+    "frontend-react/src/api/workOrdersApi.js",
+    "frontend-react/src/pages/ordenes/OrdenDetallePage.jsx",
+    "scripts/verificar_sprint_5_3_1.py",
+    "docs/SPRINT_5_3_1_DIAGNOSTICO.md"
+  ]
+}

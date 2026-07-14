@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
@@ -18,13 +18,20 @@ from app.modules.work_orders.schemas import (
 )
 from app.modules.work_orders.service import WorkOrderService
 
-router = APIRouter(prefix="/work-orders", tags=["Órdenes de Trabajo 5.2"])
+
+router = APIRouter(
+    prefix="/work-orders",
+    tags=["Órdenes de Trabajo 5.3.1"],
+)
 
 
 @router.get("/", response_model=list[WorkOrderListItem])
 def list_work_orders(
     q: str | None = Query(default=None, max_length=120),
-    work_order_status: WorkOrderStatus | None = Query(default=None, alias="status"),
+    work_order_status: WorkOrderStatus | None = Query(
+        default=None,
+        alias="status",
+    ),
     priority: WorkOrderPriority | None = Query(default=None),
     mechanic_id: int | None = Query(default=None, gt=0),
     limit: int = Query(default=100, ge=1, le=200),
@@ -43,50 +50,159 @@ def list_work_orders(
 
 
 @router.get("/mechanics", response_model=list[MechanicListItem])
-def list_mechanics(db: Session = Depends(get_db), _: Usuario = Depends(require_permissions("work_orders.view"))):
+def list_mechanics(
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(require_permissions("work_orders.view")),
+):
     return WorkOrderService(db).list_mechanics()
 
 
 @router.get("/{work_order_id}", response_model=WorkOrderRead)
-def get_work_order(work_order_id: int, db: Session = Depends(get_db), _: Usuario = Depends(require_permissions("work_orders.view"))):
+def get_work_order(
+    work_order_id: int,
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(require_permissions("work_orders.view")),
+):
     return WorkOrderService(db).get(work_order_id)
 
 
 @router.patch("/{work_order_id}/mechanic", response_model=WorkOrderRead)
-def assign_mechanic(work_order_id: int, data: WorkOrderAssignMechanic, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
-    return WorkOrderService(db).assign_mechanic(work_order_id, data, current_user)
+def assign_mechanic(
+    work_order_id: int,
+    data: WorkOrderAssignMechanic,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(
+        require_permissions("work_orders.update")
+    ),
+):
+    return WorkOrderService(db).assign_mechanic(
+        work_order_id,
+        data,
+        current_user,
+    )
 
 
 @router.patch("/{work_order_id}/status", response_model=WorkOrderRead)
-def change_status(work_order_id: int, data: WorkOrderChangeStatus, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
-    return WorkOrderService(db).change_status(work_order_id, data, current_user)
+def change_status(
+    work_order_id: int,
+    data: WorkOrderChangeStatus,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(
+        require_permissions("work_orders.update")
+    ),
+):
+    return WorkOrderService(db).change_status(
+        work_order_id,
+        data,
+        current_user,
+    )
 
 
 @router.patch("/{work_order_id}/diagnosis", response_model=WorkOrderRead)
-def update_diagnosis(work_order_id: int, data: WorkOrderDiagnosisUpdate, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
-    return WorkOrderService(db).update_diagnosis(work_order_id, data, current_user)
+def update_diagnosis(
+    work_order_id: int,
+    data: WorkOrderDiagnosisUpdate,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(
+        require_permissions("work_orders.update")
+    ),
+):
+    return WorkOrderService(db).update_diagnosis(
+        work_order_id,
+        data,
+        current_user,
+    )
 
 
-@router.post("/{work_order_id}/labor", response_model=WorkOrderRead, status_code=status.HTTP_201_CREATED)
-def add_labor(work_order_id: int, data: LaborCreate, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
-    return WorkOrderService(db).add_labor(work_order_id, data, current_user)
+@router.post(
+    "/{work_order_id}/labor",
+    response_model=WorkOrderRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_labor(
+    work_order_id: int,
+    data: LaborCreate,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(
+        require_permissions("work_orders.update")
+    ),
+):
+    return WorkOrderService(db).add_labor(
+        work_order_id,
+        data,
+        current_user,
+    )
 
 
-@router.delete("/{work_order_id}/labor/{item_id}", response_model=WorkOrderRead)
-def delete_labor(work_order_id: int, item_id: int, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
-    return WorkOrderService(db).delete_labor(work_order_id, item_id, current_user)
+@router.delete(
+    "/{work_order_id}/labor/{item_id}",
+    response_model=WorkOrderRead,
+)
+def delete_labor(
+    work_order_id: int,
+    item_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(
+        require_permissions("work_orders.update")
+    ),
+):
+    return WorkOrderService(db).delete_labor(
+        work_order_id,
+        item_id,
+        current_user,
+    )
 
 
-@router.post("/{work_order_id}/parts", response_model=WorkOrderRead, status_code=status.HTTP_201_CREATED)
-def add_part(work_order_id: int, data: PartCreate, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
-    return WorkOrderService(db).add_part(work_order_id, data, current_user)
+@router.post(
+    "/{work_order_id}/parts",
+    response_model=WorkOrderRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_part(
+    work_order_id: int,
+    data: PartCreate,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(
+        require_permissions("work_orders.update")
+    ),
+):
+    return WorkOrderService(db).add_part(
+        work_order_id,
+        data,
+        current_user,
+    )
 
 
-@router.delete("/{work_order_id}/parts/{item_id}", response_model=WorkOrderRead)
-def delete_part(work_order_id: int, item_id: int, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
-    return WorkOrderService(db).delete_part(work_order_id, item_id, current_user)
+@router.delete(
+    "/{work_order_id}/parts/{item_id}",
+    response_model=WorkOrderRead,
+)
+def delete_part(
+    work_order_id: int,
+    item_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(
+        require_permissions("work_orders.update")
+    ),
+):
+    return WorkOrderService(db).delete_part(
+        work_order_id,
+        item_id,
+        current_user,
+    )
 
 
 @router.patch("/{work_order_id}/discount", response_model=WorkOrderRead)
-def update_discount(work_order_id: int, data: DiscountUpdate, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
-    return WorkOrderService(db).update_discount(work_order_id, data, current_user)
+def update_discount(
+    work_order_id: int,
+    data: DiscountUpdate,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(
+        require_permissions("work_orders.update")
+    ),
+):
+    return WorkOrderService(db).update_discount(
+        work_order_id,
+        data,
+        current_user,
+    )

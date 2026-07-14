@@ -1,35 +1,24 @@
-SGG ERP - PATCH INTEGRAL 5.2.1
+SGG ERP - RELEASE 5.3.1
 
-Corrige:
-- historial_ot desfasado respecto de SQLAlchemy;
-- rutas antiguas duplicadas en main.py;
-- detalle de OT /work-orders/{id};
-- DeleteOutlineIcon;
-- conflicto list[Usuario];
-- llamada del Dashboard a /dashboard/kpis;
-- migraciones 0007 duplicadas o incompatibles.
+IMPORTANTE
+Esta release NO modifica:
+- .git
+- backend\.env
+- backend\venv
+- frontend-react\node_modules
+- migraciones Alembic
+- backups existentes
 
-APLICACIÓN
-1. Detén FastAPI y Vite.
-2. Descomprime este ZIP.
-3. Ejecuta desde CMD:
+INSTALACION
+1. Detener FastAPI y React.
+2. Descomprimir el ZIP.
+3. Abrir CMD dentro de SGG_RELEASE_5_3_1.
+4. Ejecutar:
 
-   SGG_PATCH_5_2_1_INTEGRAL\scripts\APLICAR_PATCH_5_2_1.bat C:\Users\elgon\Desktop\SGG
+   INSTALAR.bat C:\Users\elgon\Desktop\SGG
 
-4. Backend:
-   cd /d C:\Users\elgon\Desktop\SGG\backend
-   venv\Scripts\activate.bat
-   python -m uvicorn main:app --reload
+VERIFICACION
+   VERIFICAR.bat C:\Users\elgon\Desktop\SGG
 
-5. Frontend:
-   cd /d C:\Users\elgon\Desktop\SGG\frontend-react
-   npm run dev
-
-6. Cierra sesión y vuelve a ingresar.
-7. Abre http://localhost:5173/ot/5
-
-Resultado esperado:
-GET /work-orders/5 HTTP/1.1 200 OK
-
-Se crea respaldo en:
-C:\Users\elgon\Desktop\SGG\backups\patch_5_2_1
+ROLLBACK
+   ROLLBACK.bat C:\Users\elgon\Desktop\SGG

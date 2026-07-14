@@ -1,22 +1,13 @@
-SGG ERP PATCH 5.2.1 - MANIFIESTO
+SGG ERP — MANIFIESTO SPRINT 5.3.1
 
-Archivos incluidos:
 LEEME_PRIMERO.txt
-backend/app/models/historial_ot.py
-backend/app/models/mano_obra_ot.py
-backend/app/models/orden_trabajo.py
-backend/app/models/repuesto_ot.py
-backend/app/modules/work_orders/__init__.py
 backend/app/modules/work_orders/api.py
-backend/app/modules/work_orders/constants.py
 backend/app/modules/work_orders/repository.py
 backend/app/modules/work_orders/schemas.py
 backend/app/modules/work_orders/service.py
-backend/main.py
-backend/migrations/versions/20260713_0007_compat_historial_ot_work_orders.py
+backend/tests/test_work_orders_5_3_1.py
+docs/SPRINT_5_3_1_DIAGNOSTICO.md
 frontend-react/src/api/workOrdersApi.js
 frontend-react/src/pages/ordenes/OrdenDetallePage.jsx
-frontend-react/src/services/dashboardApi.js
-scripts/APLICAR_PATCH_5_2_1.bat
-scripts/reparar_historial_ot_5_2_1.py
-scripts/verificar_patch_5_2_1.py
+scripts/APLICAR_SPRINT_5_3_1.bat
+scripts/verificar_sprint_5_3_1.py

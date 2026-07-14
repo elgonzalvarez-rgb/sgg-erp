@@ -14,6 +14,8 @@ from app.modules.security.models import Role
 
 
 class WorkOrderRepository:
+    MECHANIC_ROLE_CODE = "MECHANIC"
+
     def __init__(self, db: Session):
         self.db = db
 
@@ -45,6 +47,7 @@ class WorkOrderRepository:
         offset: int = 0,
     ) -> list[OrdenTrabajo]:
         stmt: Select = select(OrdenTrabajo).options(*self._summary_options())
+
         if query:
             pattern = f"%{query.strip()}%"
             stmt = (
@@ -60,14 +63,25 @@ class WorkOrderRepository:
                     )
                 )
             )
+
         if status:
             stmt = stmt.where(OrdenTrabajo.estado == status)
+
         if priority:
             stmt = stmt.where(OrdenTrabajo.prioridad == priority)
+
         if mechanic_id is not None:
             stmt = stmt.where(OrdenTrabajo.mecanico_id == mechanic_id)
-        stmt = stmt.order_by(OrdenTrabajo.fecha_ingreso.desc(), OrdenTrabajo.id.desc())
-        stmt = stmt.limit(limit).offset(offset)
+
+        stmt = (
+            stmt.order_by(
+                OrdenTrabajo.fecha_ingreso.desc(),
+                OrdenTrabajo.id.desc(),
+            )
+            .limit(limit)
+            .offset(offset)
+        )
+
         return list(self.db.scalars(stmt).unique().all())
 
     def get(self, work_order_id: int) -> OrdenTrabajo | None:
@@ -81,12 +95,29 @@ class WorkOrderRepository:
     def get_user(self, user_id: int) -> Usuario | None:
         return self.db.get(Usuario, user_id)
 
+    def get_available_mechanic(self, user_id: int) -> Usuario | None:
+        stmt = (
+            select(Usuario)
+            .join(Role, Role.id == Usuario.role_id)
+            .where(
+                Usuario.id == user_id,
+                Usuario.activo.is_(True),
+                Role.active.is_(True),
+                Role.code == self.MECHANIC_ROLE_CODE,
+            )
+        )
+        return self.db.scalar(stmt)
+
     def list_mechanics(self) -> list[Usuario]:
         stmt = (
             select(Usuario)
             .join(Role, Role.id == Usuario.role_id)
-            .where(Usuario.activo.is_(True), Role.code == "MECHANIC")
-            .order_by(Usuario.nombre)
+            .where(
+                Usuario.activo.is_(True),
+                Role.active.is_(True),
+                Role.code == self.MECHANIC_ROLE_CODE,
+            )
+            .order_by(Usuario.nombre, Usuario.id)
         )
         return list(self.db.scalars(stmt).all())
 

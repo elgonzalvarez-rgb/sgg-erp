@@ -91,15 +91,47 @@ class WorkOrderAssignMechanic(BaseModel):
     mecanico_id: int | None = Field(default=None, gt=0)
     comentario: str | None = Field(default=None, max_length=1000)
 
+    @field_validator("comentario")
+    @classmethod
+    def normalize_comment(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
+
 
 class WorkOrderChangeStatus(BaseModel):
     estado: WorkOrderStatus
     comentario: str | None = Field(default=None, max_length=1000)
 
+    @field_validator("comentario")
+    @classmethod
+    def normalize_status_comment(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
+
 
 class WorkOrderDiagnosisUpdate(BaseModel):
     diagnostico: str = Field(min_length=3, max_length=4000)
     observaciones: str | None = Field(default=None, max_length=4000)
+
+    @field_validator("diagnostico")
+    @classmethod
+    def normalize_diagnosis(cls, value: str) -> str:
+        normalized = value.strip()
+        if len(normalized) < 3:
+            raise ValueError("El diagnóstico debe contener al menos 3 caracteres.")
+        return normalized
+
+    @field_validator("observaciones")
+    @classmethod
+    def normalize_observations(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
 
 
 class MechanicListItem(BaseModel):
