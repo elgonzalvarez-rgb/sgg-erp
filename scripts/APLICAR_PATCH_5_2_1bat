@@ -1,0 +1,87 @@
+@echo off
+setlocal EnableExtensions
+chcp 65001 >nul
+
+set "PROJECT_ROOT=%~1"
+if "%PROJECT_ROOT%"=="" set "PROJECT_ROOT=C:\Users\elgon\Desktop\SGG"
+
+echo ====================================================================
+echo SGG ERP - APLICAR PATCH INTEGRAL 5.2.1
+echo ====================================================================
+echo Proyecto: %PROJECT_ROOT%
+echo.
+
+if not exist "%PROJECT_ROOT%\backend\venv\Scripts\python.exe" (
+    echo [ERROR] No existe el entorno virtual:
+    echo %PROJECT_ROOT%\backend\venv\Scripts\python.exe
+    exit /b 1
+)
+
+if not exist "%PROJECT_ROOT%\backend\.env" (
+    echo [ERROR] No existe:
+    echo %PROJECT_ROOT%\backend\.env
+    exit /b 1
+)
+
+if not exist "%PROJECT_ROOT%\scripts\reparar_historial_ot_5_2_1.py" (
+    echo [ERROR] Falta:
+    echo %PROJECT_ROOT%\scripts\reparar_historial_ot_5_2_1.py
+    exit /b 1
+)
+
+if not exist "%PROJECT_ROOT%\scripts\verificar_patch_5_2_1.py" (
+    echo [ERROR] Falta:
+    echo %PROJECT_ROOT%\scripts\verificar_patch_5_2_1.py
+    exit /b 1
+)
+
+echo [1/5] Compilando backend...
+pushd "%PROJECT_ROOT%\backend"
+call venv\Scripts\activate.bat
+python -m compileall app main.py
+if errorlevel 1 (
+    popd
+    echo [ERROR] Fallo la compilacion Python.
+    exit /b 1
+)
+
+echo [2/5] Revisando migraciones Alembic...
+python -m alembic heads
+if errorlevel 1 (
+    popd
+    echo [ERROR] Alembic no pudo leer las migraciones.
+    exit /b 1
+)
+
+echo [3/5] Aplicando migraciones...
+python -m alembic upgrade head
+if errorlevel 1 (
+    popd
+    echo [ERROR] Alembic no pudo aplicar la migracion.
+    exit /b 1
+)
+popd
+
+echo [4/5] Reparando historial_ot...
+"%PROJECT_ROOT%\backend\venv\Scripts\python.exe" ^
+"%PROJECT_ROOT%\scripts\reparar_historial_ot_5_2_1.py"
+if errorlevel 1 (
+    echo [ERROR] Fallo la reparacion de historial_ot.
+    exit /b 1
+)
+
+echo [5/5] Verificando patch...
+"%PROJECT_ROOT%\backend\venv\Scripts\python.exe" ^
+"%PROJECT_ROOT%\scripts\verificar_patch_5_2_1.py"
+if errorlevel 1 (
+    echo [ERROR] Fallo la verificacion final.
+    exit /b 1
+)
+
+echo.
+echo ====================================================================
+echo PATCH INTEGRAL 5.2.1 APLICADO CORRECTAMENTE
+echo ====================================================================
+echo.
+echo Ahora inicia FastAPI y React.
+exit /b 0

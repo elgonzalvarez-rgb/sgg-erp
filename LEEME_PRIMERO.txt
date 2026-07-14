@@ -1,18 +1,35 @@
-SGG ERP - SPRINT 4.2 RECEPCION INTELIGENTE FRONTEND
+SGG ERP - PATCH INTEGRAL 5.2.1
 
-1. Detener el frontend con Ctrl+C.
-2. Copiar el contenido de esta carpeta sobre C:\Users\elgon\Desktop\SGG.
-3. Aceptar reemplazar AppRouter.jsx y RecepcionPage.jsx.
-4. No ejecutar Alembic: este sprint no modifica la base de datos.
-5. Iniciar frontend:
+Corrige:
+- historial_ot desfasado respecto de SQLAlchemy;
+- rutas antiguas duplicadas en main.py;
+- detalle de OT /work-orders/{id};
+- DeleteOutlineIcon;
+- conflicto list[Usuario];
+- llamada del Dashboard a /dashboard/kpis;
+- migraciones 0007 duplicadas o incompatibles.
+
+APLICACIÓN
+1. Detén FastAPI y Vite.
+2. Descomprime este ZIP.
+3. Ejecuta desde CMD:
+
+   SGG_PATCH_5_2_1_INTEGRAL\scripts\APLICAR_PATCH_5_2_1.bat C:\Users\elgon\Desktop\SGG
+
+4. Backend:
+   cd /d C:\Users\elgon\Desktop\SGG\backend
+   venv\Scripts\activate.bat
+   python -m uvicorn main:app --reload
+
+5. Frontend:
    cd /d C:\Users\elgon\Desktop\SGG\frontend-react
    npm run dev
-6. Ingresar nuevamente y abrir Recepción.
 
-Archivos incluidos:
-- frontend-react\src\api\receptionsApi.js
-- frontend-react\src\pages\recepcion\RecepcionPage.jsx
-- frontend-react\src\router\AppRouter.jsx
-- docs\SPRINT_4_2_RECEPCION_FRONTEND.md
+6. Cierra sesión y vuelve a ingresar.
+7. Abre http://localhost:5173/ot/5
 
-Validación realizada: npm run build exitoso.
+Resultado esperado:
+GET /work-orders/5 HTTP/1.1 200 OK
+
+Se crea respaldo en:
+C:\Users\elgon\Desktop\SGG\backups\patch_5_2_1

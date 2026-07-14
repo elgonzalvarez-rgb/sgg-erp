@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.modules.work_orders.constants import WorkOrderStatus
 
@@ -38,6 +38,25 @@ class WorkOrderHistoryRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class LaborRead(BaseModel):
+    id: int
+    descripcion: str
+    horas: float
+    valor_hora: float
+    subtotal: float
+    mecanico: UserSummary
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PartRead(BaseModel):
+    id: int
+    descripcion: str | None
+    cantidad: float
+    precio: float
+    total: float
+    model_config = ConfigDict(from_attributes=True)
+
+
 class WorkOrderListItem(BaseModel):
     id: int
     numero_ot: str
@@ -64,6 +83,8 @@ class WorkOrderRead(WorkOrderListItem):
     created_at: datetime
     updated_at: datetime
     historial: list[WorkOrderHistoryRead] = Field(default_factory=list)
+    mano_obra: list[LaborRead] = Field(default_factory=list)
+    repuestos: list[PartRead] = Field(default_factory=list)
 
 
 class WorkOrderAssignMechanic(BaseModel):
@@ -87,3 +108,30 @@ class MechanicListItem(BaseModel):
     correo: str
     activo: bool
     model_config = ConfigDict(from_attributes=True)
+
+
+class LaborCreate(BaseModel):
+    mecanico_id: int = Field(gt=0)
+    descripcion: str = Field(min_length=3, max_length=250)
+    horas: float = Field(gt=0, le=1000)
+    valor_hora: float = Field(ge=0, le=100000000)
+
+    @field_validator("descripcion")
+    @classmethod
+    def normalize_description(cls, value: str) -> str:
+        return value.strip()
+
+
+class PartCreate(BaseModel):
+    descripcion: str = Field(min_length=2, max_length=500)
+    cantidad: float = Field(gt=0, le=100000)
+    precio: float = Field(ge=0, le=1000000000)
+
+    @field_validator("descripcion")
+    @classmethod
+    def normalize_description(cls, value: str) -> str:
+        return value.strip()
+
+
+class DiscountUpdate(BaseModel):
+    descuento: float = Field(ge=0, le=1000000000)

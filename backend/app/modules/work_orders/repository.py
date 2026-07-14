@@ -1,9 +1,13 @@
+from __future__ import annotations
+
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.cliente import Cliente
 from app.models.historial_ot import HistorialOT
+from app.models.mano_obra_ot import ManoObraOT
 from app.models.orden_trabajo import OrdenTrabajo
+from app.models.repuesto_ot import RepuestoOT
 from app.models.usuario import Usuario
 from app.models.vehiculo import Vehiculo
 from app.modules.security.models import Role
@@ -26,6 +30,8 @@ class WorkOrderRepository:
         return (
             *WorkOrderRepository._summary_options(),
             selectinload(OrdenTrabajo.historial).selectinload(HistorialOT.usuario),
+            selectinload(OrdenTrabajo.mano_obra).selectinload(ManoObraOT.mecanico),
+            selectinload(OrdenTrabajo.repuestos),
         )
 
     def list(
@@ -58,7 +64,7 @@ class WorkOrderRepository:
             stmt = stmt.where(OrdenTrabajo.estado == status)
         if priority:
             stmt = stmt.where(OrdenTrabajo.prioridad == priority)
-        if mechanic_id:
+        if mechanic_id is not None:
             stmt = stmt.where(OrdenTrabajo.mecanico_id == mechanic_id)
         stmt = stmt.order_by(OrdenTrabajo.fecha_ingreso.desc(), OrdenTrabajo.id.desc())
         stmt = stmt.limit(limit).offset(offset)
@@ -86,6 +92,21 @@ class WorkOrderRepository:
 
     def add_history(self, history: HistorialOT) -> None:
         self.db.add(history)
+
+    def add_labor(self, item: ManoObraOT) -> None:
+        self.db.add(item)
+
+    def get_labor(self, item_id: int) -> ManoObraOT | None:
+        return self.db.get(ManoObraOT, item_id)
+
+    def add_part(self, item: RepuestoOT) -> None:
+        self.db.add(item)
+
+    def get_part(self, item_id: int) -> RepuestoOT | None:
+        return self.db.get(RepuestoOT, item_id)
+
+    def delete(self, entity) -> None:
+        self.db.delete(entity)
 
     def refresh(self, work_order: OrdenTrabajo) -> OrdenTrabajo:
         self.db.refresh(work_order)

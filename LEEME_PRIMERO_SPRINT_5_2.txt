@@ -1,0 +1,9 @@
+SGG ERP - SPRINT 5.2
+
+1. Detener backend y frontend.
+2. Copiar el contenido de esta carpeta sobre C:\Users\elgon\Desktop\SGG.
+3. Ejecutar desde la raíz: scripts\aplicar_sprint_5_2.bat
+4. Iniciar backend y frontend.
+5. Abrir una OT y probar mano de obra, repuestos, descuento y totales.
+
+Este sprint no requiere Alembic.
