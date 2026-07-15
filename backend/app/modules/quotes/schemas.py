@@ -79,3 +79,11 @@ class QuoteRead(BaseModel):
     orden: QuoteOrderSummary
     items: list[QuoteItemRead] = Field(default_factory=list)
     model_config = ConfigDict(from_attributes=True)
+
+
+class QuoteHistoryRead(BaseModel):
+    id: int
+    accion: str
+    comentario: str | None
+    fecha: datetime
+    usuario: str | None

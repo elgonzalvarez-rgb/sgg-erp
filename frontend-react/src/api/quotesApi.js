@@ -14,8 +14,18 @@ export async function obtenerCotizacion(id) {
   return unwrap(response);
 }
 
+export async function obtenerHistorialCotizacion(id) {
+  const response = await api.get(`/quotes/${id}/history`);
+  return unwrap(response);
+}
+
 export async function crearCotizacion(payload) {
   const response = await api.post("/quotes/", payload);
+  return unwrap(response);
+}
+
+export async function duplicarCotizacion(id) {
+  const response = await api.post(`/quotes/${id}/duplicate`);
   return unwrap(response);
 }
 
@@ -37,4 +47,21 @@ export async function aprobarCotizacion(id) {
 export async function rechazarCotizacion(id, motivo) {
   const response = await api.post(`/quotes/${id}/reject`, { motivo });
   return unwrap(response);
+}
+
+export async function descargarPdfCotizacion(id, numero = "cotizacion") {
+  const response = await api.get(`/quotes/${id}/pdf`, {
+    responseType: "blob",
+  });
+
+  const url = window.URL.createObjectURL(response.data);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `${numero}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  window.URL.revokeObjectURL(url);
 }

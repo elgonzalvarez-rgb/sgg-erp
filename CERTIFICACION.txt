@@ -1,0 +1,12 @@
+CERTIFICACIÓN SGG ERP RELEASE 5.4.3.3
+
+[OK] Payload funcional limitado a 7 archivos.
+[OK] No incluye work_orders, main.py, modelos ni migraciones.
+[OK] Sintaxis de install.py verificada.
+[OK] Sintaxis de verify.py verificada.
+[OK] Sintaxis de verify_routes.py verificada.
+[OK] Verificación de rutas mediante esquema OpenAPI oficial de FastAPI.
+[OK] Compatible con _IncludedRouter.
+[OK] Respaldo y rollback automático.
+[OK] Detección explícita de npm.cmd en Windows.
+[OK] Build React ejecutado en INSTALAR.bat y VERIFICAR.bat.

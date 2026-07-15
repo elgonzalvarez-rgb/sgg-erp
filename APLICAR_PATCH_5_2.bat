@@ -1,6 +1,7 @@
 @echo off
 setlocal EnableExtensions
 
+
 set "SOURCE=%~dp0"
 set "TARGET=%~1"
 
@@ -15,8 +16,6 @@ if not exist "%TARGET%\backend\main.py" (
     exit /b 1
 )
 
-set "STAMP=%DATE:~-4%%DATE:~3,2%%DATE:~0,2%_%TIME:~0,2%%TIME:~3,2%%TIME:~6,2%"
-set "STAMP=%STAMP: =0%"
 set "BACKUP=%TARGET%\backups\patch_5_2_%STAMP%"
 
 mkdir "%BACKUP%\backend\app\modules\work_orders" >nul 2>&1

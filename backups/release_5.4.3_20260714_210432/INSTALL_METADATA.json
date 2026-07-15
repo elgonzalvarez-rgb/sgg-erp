@@ -1,0 +1,13 @@
+{
+  "release": "5.4.3",
+  "installed_files": [
+    "backend/app/modules/quotes/api.py",
+    "backend/app/modules/quotes/repository.py",
+    "backend/app/modules/quotes/schemas.py",
+    "backend/app/modules/quotes/service.py",
+    "backend/app/pdf/cotizacion_pdf.py",
+    "frontend-react/src/api/quotesApi.js",
+    "frontend-react/src/pages/cotizaciones/CotizacionDetallePage.jsx"
+  ],
+  "installed_at": "2026-07-14T21:04:32.029057"
+}

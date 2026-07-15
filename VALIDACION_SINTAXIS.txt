@@ -1,0 +1,16 @@
+VALIDACIÓN DE SINTAXIS RELEASE 5.4.3
+
+Python:
+[OK] backend/app/pdf/cotizacion_pdf.py
+[OK] backend/app/modules/quotes/repository.py
+[OK] backend/app/modules/quotes/schemas.py
+[OK] backend/app/modules/quotes/service.py
+[OK] backend/app/modules/quotes/api.py
+
+JavaScript/JSX:
+[OK] /mnt/data/SGG_RELEASE_5_4_3_COTIZACION_PROFESIONAL/payload/frontend-react/src/api/quotesApi.js
+[OK] /mnt/data/SGG_RELEASE_5_4_3_COTIZACION_PROFESIONAL/payload/frontend-react/src/pages/cotizaciones/CotizacionDetallePage.jsx
+
+
+NOTA:
+El build completo de Vite se ejecuta en Windows mediante INSTALAR.bat y VERIFICAR.bat. En el entorno de empaquetado no se reutilizó el node_modules de Windows para evitar una validación cruzada inválida.

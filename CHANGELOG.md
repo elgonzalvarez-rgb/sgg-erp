@@ -1,36 +1,34 @@
-# Changelog
+# SGG ERP 5.4.3 — Cotización profesional
 
-## 2.1.0 — Sprint 1
+## Incorporado
+- Endpoint `GET /quotes/{quote_id}/pdf`.
+- Endpoint `POST /quotes/{quote_id}/duplicate`.
+- Endpoint `GET /quotes/{quote_id}/history`.
+- Generador PDF ReportLab con QR.
+- Historial comercial visible en React.
+- Descarga de PDF autenticada.
+- Duplicación/versionado controlado.
 
-- Seguridad JWT centralizada mediante variables de entorno.
-- Endpoints `/auth/login` y `/auth/me` consolidados.
-- Contexto de autenticación React unificado.
-- Rutas privadas y carga diferida.
-- Layout principal con información de sesión y cierre de sesión.
-- Página 404.
-- Scripts de instalación, creación de administrador e inicio local en Windows.
+## Exclusiones deliberadas
+- No se implementa envío SMTP en esta release.
+- No se cambia el esquema de la base de datos.
+- No se modifica el módulo de órdenes de trabajo.
 
-## [2.2.0] - 2026-07-12
-### Added
-- Arquitectura modular inicial para seguridad y usuarios.
-- RBAC con roles, permisos y asignación de permisos por rol.
-- Migración Alembic para seguridad comercial.
-- Menú React condicionado por permisos.
 
-### Changed
-- `/auth/me` ahora devuelve rol y permisos efectivos.
-- Rutas principales requieren autenticación y permiso de módulo.
+## 5.4.3.1
+- Corregido el instalador y el verificador para aplicaciones FastAPI que
+  contienen `_IncludedRouter`.
+- La comprobación de rutas ahora es recursiva y segura.
+- Sin cambios en backend funcional, frontend funcional ni base de datos.
 
-## Sprint 4.1 — Recepción Inteligente (infraestructura)
-- Nuevo módulo modular de recepciones.
-- Correlativos REC y OT mediante secuencias PostgreSQL.
-- Checklist, accesorios y creación transaccional de OT.
-- Endpoints protegidos por RBAC.
 
-## Sprint 5.1 — Órdenes de Trabajo operativas
+## 5.4.3.2
+- Corregido `SyntaxError` del verificador de rutas en Windows.
+- La auditoría de rutas FastAPI ahora vive en `verify_routes.py`.
+- Sin cambios en los siete archivos funcionales del módulo.
 
-- Nuevo módulo backend `app.modules.work_orders`.
-- Panel React de órdenes con filtros y navegación al detalle.
-- Asignación de mecánicos, diagnóstico y flujo controlado de estados.
-- Historial auditable de eventos de OT.
-- Corrección de relaciones SQLAlchemy entre Usuario y OrdenTrabajo.
+
+## 5.4.3.3
+- Verificación de endpoints basada en el esquema OpenAPI oficial.
+- Compatibilidad con la nueva implementación `_IncludedRouter` de FastAPI.
+- Diagnóstico adicional de rutas declaradas en `quotes_router`.

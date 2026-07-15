@@ -20,9 +20,12 @@ if not pointer.exists():
     raise SystemExit("[ERROR] No existe información de respaldo.")
 
 backup = Path(pointer.read_text(encoding="utf-8").strip())
-metadata = json.loads(
-    (backup / "INSTALL_METADATA.json").read_text(encoding="utf-8")
-)
+metadata_file = backup / "INSTALL_METADATA.json"
+
+if not metadata_file.exists():
+    raise SystemExit("[ERROR] El respaldo no contiene metadatos.")
+
+metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
 
 for relative in metadata["installed_files"]:
     source = backup / relative
@@ -37,4 +40,4 @@ for relative in metadata["installed_files"]:
         print(f"[OK] Eliminado {relative}")
 
 pointer.unlink(missing_ok=True)
-print("ROLLBACK 5.4.2.1 COMPLETADO CORRECTAMENTE")
+print("ROLLBACK 5.4.3 COMPLETADO CORRECTAMENTE")

@@ -1,14 +1,21 @@
+from __future__ import annotations
+
 from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import BadRequestException, ConflictException, NotFoundException
+from app.core.exceptions import (
+    BadRequestException,
+    ConflictException,
+    NotFoundException,
+)
 from app.models.cotizacion import Cotizacion, CotizacionItem
 from app.models.historial_ot import HistorialOT
 from app.models.usuario import Usuario
 from app.modules.quotes.constants import QuoteItemType, QuoteStatus
 from app.modules.quotes.repository import QuoteRepository
 from app.modules.quotes.schemas import QuoteCreate, QuoteReject, QuoteUpdate
+from app.pdf.cotizacion_pdf import generar_pdf_cotizacion
 
 
 class QuoteService:
@@ -27,10 +34,24 @@ class QuoteService:
             raise NotFoundException("Cotización", quote_id)
         return quote
 
+    def history(self, quote_id: int):
+        quote = self.get(quote_id)
+        return [
+            {
+                "id": event.id,
+                "accion": event.accion,
+                "comentario": event.comentario,
+                "fecha": event.fecha,
+                "usuario": event.usuario.nombre if event.usuario else None,
+            }
+            for event in self.repository.list_history(quote.orden_id)
+        ]
+
     def create(self, data: QuoteCreate, current_user: Usuario) -> Cotizacion:
         order = self.repository.get_order(data.orden_id)
         if order is None:
             raise NotFoundException("Orden de trabajo", data.orden_id)
+
         if not (order.diagnostico or "").strip():
             raise BadRequestException(
                 "La OT debe tener diagnóstico antes de crear una cotización."
@@ -63,6 +84,53 @@ class QuoteService:
         self.db.commit()
         return self.repository.refresh(quote)
 
+    def duplicate(
+        self,
+        quote_id: int,
+        current_user: Usuario,
+    ) -> Cotizacion:
+        source = self.get(quote_id)
+
+        duplicate = Cotizacion(
+            numero=self.repository.next_number(),
+            orden_id=source.orden_id,
+            version=self.repository.next_version(source.orden_id),
+            estado=QuoteStatus.DRAFT.value,
+            observaciones=source.observaciones,
+            descuento=float(source.descuento or 0),
+            created_by_id=current_user.id,
+            items=[
+                CotizacionItem(
+                    tipo=item.tipo,
+                    descripcion=item.descripcion,
+                    cantidad=float(item.cantidad or 0),
+                    precio_unitario=float(item.precio_unitario or 0),
+                    descuento=float(item.descuento or 0),
+                    total=float(item.total or 0),
+                    origen_id=item.origen_id,
+                )
+                for item in source.items
+            ],
+        )
+
+        self._recalculate(duplicate)
+        self.repository.add(duplicate)
+        self.db.flush()
+
+        duplicate.orden.estado = "Cotización"
+        self._history(
+            duplicate.orden_id,
+            current_user.id,
+            "COTIZACION_DUPLICADA",
+            (
+                f"{source.numero} v{source.version} → "
+                f"{duplicate.numero} v{duplicate.version}."
+            ),
+        )
+
+        self.db.commit()
+        return self.repository.refresh(duplicate)
+
     def update(
         self,
         quote_id: int,
@@ -70,6 +138,7 @@ class QuoteService:
         current_user: Usuario,
     ) -> Cotizacion:
         quote = self.get(quote_id)
+
         if quote.estado != QuoteStatus.DRAFT.value:
             raise ConflictException(
                 "Solo una cotización en borrador puede editarse."
@@ -102,13 +171,16 @@ class QuoteService:
             "COTIZACION_ACTUALIZADA",
             f"{quote.numero}: {len(quote.items)} ítem(s).",
         )
+
         self.db.commit()
         return self.repository.refresh(quote)
 
     def send(self, quote_id: int, current_user: Usuario) -> Cotizacion:
         quote = self.get(quote_id)
+
         if quote.estado != QuoteStatus.DRAFT.value:
             raise ConflictException("Solo un borrador puede enviarse.")
+
         if not quote.items:
             raise BadRequestException(
                 "La cotización debe contener al menos un ítem."
@@ -117,17 +189,20 @@ class QuoteService:
         quote.estado = QuoteStatus.SENT.value
         quote.enviada_en = datetime.utcnow()
         quote.orden.estado = "Esperando aprobación"
+
         self._history(
             quote.orden_id,
             current_user.id,
             "COTIZACION_ENVIADA",
             quote.numero,
         )
+
         self.db.commit()
         return self.repository.refresh(quote)
 
     def approve(self, quote_id: int, current_user: Usuario) -> Cotizacion:
         quote = self.get(quote_id)
+
         if quote.estado != QuoteStatus.SENT.value:
             raise ConflictException(
                 "Solo una cotización enviada puede aprobarse."
@@ -136,12 +211,14 @@ class QuoteService:
         quote.estado = QuoteStatus.APPROVED.value
         quote.aprobada_en = datetime.utcnow()
         quote.orden.estado = "En reparación"
+
         self._history(
             quote.orden_id,
             current_user.id,
             "COTIZACION_APROBADA",
             quote.numero,
         )
+
         self.db.commit()
         return self.repository.refresh(quote)
 
@@ -152,6 +229,7 @@ class QuoteService:
         current_user: Usuario,
     ) -> Cotizacion:
         quote = self.get(quote_id)
+
         if quote.estado != QuoteStatus.SENT.value:
             raise ConflictException(
                 "Solo una cotización enviada puede rechazarse."
@@ -161,17 +239,34 @@ class QuoteService:
         quote.rechazada_en = datetime.utcnow()
         quote.motivo_rechazo = data.motivo
         quote.orden.estado = "Diagnóstico"
+
         self._history(
             quote.orden_id,
             current_user.id,
             "COTIZACION_RECHAZADA",
             f"{quote.numero}: {data.motivo}",
         )
+
         self.db.commit()
         return self.repository.refresh(quote)
 
-    def _items_from_order(self, order) -> list[CotizacionItem]:
-        items: list[CotizacionItem] = []
+    def pdf(self, quote_id: int, current_user: Usuario) -> tuple[str, bytes]:
+        quote = self.get(quote_id)
+        content = generar_pdf_cotizacion(quote)
+
+        self._history(
+            quote.orden_id,
+            current_user.id,
+            "COTIZACION_PDF_GENERADO",
+            f"{quote.numero} v{quote.version}.",
+        )
+        self.db.commit()
+
+        filename = f"{quote.numero}_v{quote.version}.pdf"
+        return filename, content
+
+    def _items_from_order(self, order):
+        items = []
 
         for labor in order.mano_obra:
             items.append(
