@@ -97,7 +97,7 @@ function createChecklist() {
   return CHECKLIST_BASE.map(([codigo, nombre]) => ({
     codigo,
     nombre,
-    estado: "BUENO",
+    estado: "GOOD",
     comentario: "",
   }));
 }
@@ -188,9 +188,9 @@ function formatDate(value) {
 
 function statusLabel(value) {
   const labels = {
-    RECIBIDA: "Recibida",
-    OT_GENERADA: "OT generada",
-    CANCELADA: "Cancelada",
+    RECEIVED: "Recibida",
+    WORK_ORDER_GENERATED: "OT generada",
+    CANCELLED: "Cancelada",
   };
 
   return labels[value] || value || "—";
@@ -199,9 +199,9 @@ function statusLabel(value) {
 function priorityLabel(value) {
   const labels = {
     NORMAL: "Normal",
-    MEDIA: "Media",
-    ALTA: "Alta",
-    CRITICA: "Crítica",
+    MEDIUM: "Media",
+    HIGH: "Alta",
+    CRITICAL: "Crítica",
   };
 
   return labels[value] || value || "—";
@@ -210,9 +210,9 @@ function priorityLabel(value) {
 function priorityColor(value) {
   const colors = {
     NORMAL: "success",
-    MEDIA: "warning",
-    ALTA: "warning",
-    CRITICA: "error",
+    MEDIUM: "warning",
+    HIGH: "warning",
+    CRITICAL: "error",
   };
 
   return colors[value] || "default";
@@ -380,6 +380,23 @@ export default function RecepcionPage() {
 
     setChecklist(createChecklist());
     setAccessories(createAccessories());
+  }
+
+  function startNewReception() {
+    setTab("new");
+    resetForm();
+    setResult(null);
+    setDetail(null);
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+
+    showNotice(
+      "info",
+      "Formulario preparado para una nueva recepción.",
+    );
   }
 
   function updateChecklist(index, patch) {
@@ -571,7 +588,7 @@ export default function RecepcionPage() {
                 ? "contained"
                 : "outlined"
             }
-            onClick={() => setTab("new")}
+            onClick={startNewReception}
             startIcon={<AddIcon />}
           >
             Nueva recepción
@@ -598,7 +615,7 @@ export default function RecepcionPage() {
           }}
         >
           <Stepper
-            activeStep={2}
+            activeStep={0}
             alternativeLabel
           >
             {[
@@ -812,15 +829,15 @@ export default function RecepcionPage() {
                         Normal
                       </MenuItem>
 
-                      <MenuItem value="MEDIA">
+                      <MenuItem value="MEDIUM">
                         Media
                       </MenuItem>
 
-                      <MenuItem value="ALTA">
+                      <MenuItem value="HIGH">
                         Alta
                       </MenuItem>
 
-                      <MenuItem value="CRITICA">
+                      <MenuItem value="CRITICAL">
                         Crítica
                       </MenuItem>
                     </Select>
@@ -852,7 +869,7 @@ export default function RecepcionPage() {
                         }))
                       }
                     >
-                      <MenuItem value="VACIO">
+                      <MenuItem value="EMPTY">
                         Vacío
                       </MenuItem>
 
@@ -868,7 +885,7 @@ export default function RecepcionPage() {
                         3/4
                       </MenuItem>
 
-                      <MenuItem value="LLENO">
+                      <MenuItem value="FULL">
                         Lleno
                       </MenuItem>
                     </Select>
@@ -994,7 +1011,7 @@ export default function RecepcionPage() {
                           }
                         >
                           <FormControlLabel
-                            value="BUENO"
+                            value="GOOD"
                             control={
                               <Radio size="small" />
                             }
@@ -1002,7 +1019,7 @@ export default function RecepcionPage() {
                           />
 
                           <FormControlLabel
-                            value="OBSERVACION"
+                            value="OBSERVATION"
                             control={
                               <Radio size="small" />
                             }
@@ -1010,7 +1027,7 @@ export default function RecepcionPage() {
                           />
 
                           <FormControlLabel
-                            value="MALO"
+                            value="BAD"
                             control={
                               <Radio size="small" />
                             }
@@ -1018,7 +1035,7 @@ export default function RecepcionPage() {
                           />
 
                           <FormControlLabel
-                            value="NO_APLICA"
+                            value="NOT_APPLICABLE"
                             control={
                               <Radio size="small" />
                             }

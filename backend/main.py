@@ -11,6 +11,7 @@ from app.config.settings import settings
 from app.core.error_handlers import register_exception_handlers
 from app.core.events.dispatcher import EventDispatcher
 from app.database.database import engine
+from app.modules.master_data.api import router as master_data_router
 from app.modules.quotes.api import router as quotes_router
 from app.modules.receptions.api import router as receptions_router
 from app.modules.security.api import router as security_router
@@ -21,14 +22,18 @@ from app.routes.cliente import router as cliente_router
 from app.routes.dashboard import router as dashboard_router
 from app.routes.factura import router as factura_router
 from app.routes.plan_mantenimiento import router as plan_mantenimiento_router
-from app.routes.programacion_mantenimiento import router as programacion_mantenimiento_router
+from app.routes.programacion_mantenimiento import (
+    router as programacion_mantenimiento_router,
+)
 from app.routes.repuesto import router as repuesto_router
 from app.routes.vehiculos import router as vehiculo_router
+
 
 logging.basicConfig(
     level=logging.DEBUG if settings.DEBUG else logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
+
 logger = logging.getLogger("sgg")
 
 
@@ -36,6 +41,7 @@ logger = logging.getLogger("sgg")
 async def lifespan(app: FastAPI):
     dispatcher = EventDispatcher()
     dispatcher.register(EmailSubscriber())
+
     app.state.dispatcher = dispatcher
 
     logger.info(
@@ -44,7 +50,9 @@ async def lifespan(app: FastAPI):
         settings.APP_VERSION,
         settings.ENVIRONMENT,
     )
+
     yield
+
     engine.dispose()
     logger.info("%s detenido", settings.APP_NAME)
 
@@ -58,16 +66,37 @@ app = FastAPI(
     redoc_url="/redoc" if settings.ENVIRONMENT != "production" else None,
 )
 
+
+# CORS para desarrollo local.
+# Se incluyen localhost y 127.0.0.1 porque el frontend puede abrirse
+# con cualquiera de ambos dominios.
+development_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+configured_origins = list(getattr(settings, "cors_origins", []) or [])
+
+allowed_origins = list(
+    dict.fromkeys(
+        configured_origins + development_origins
+    )
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins,
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
 register_exception_handlers(app)
 
-# API oficial. Los routers heredados de OT y recepción permanecen en disco,
+
+# API oficial.
+# Los routers heredados de OT y recepción permanecen en disco,
 # pero no se registran para evitar rutas duplicadas en Swagger.
 routers = (
     auth_router,
@@ -79,6 +108,7 @@ routers = (
     receptions_router,
     work_orders_router,
     quotes_router,
+    master_data_router,
     plan_mantenimiento_router,
     programacion_mantenimiento_router,
     factura_router,
@@ -107,8 +137,10 @@ def health():
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
+
     except SQLAlchemyError:
         logger.exception("Falló la comprobación de PostgreSQL")
+
         return {
             "success": False,
             "status": "unhealthy",
