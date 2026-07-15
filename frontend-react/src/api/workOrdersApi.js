@@ -14,6 +14,11 @@ export async function obtenerOrdenTrabajo(id) {
   return unwrap(response);
 }
 
+export async function obtenerTransicionesOrden(id) {
+  const response = await api.get(`/work-orders/${id}/transitions`);
+  return unwrap(response);
+}
+
 export async function listarMecanicos() {
   const response = await api.get("/work-orders/mechanics");
   return unwrap(response);

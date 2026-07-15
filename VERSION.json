@@ -1,25 +1,18 @@
 {
-  "release": "5.3.1",
-  "name": "Mecánico, diagnóstico e historial",
-  "base_tag": "sprint-5.2.1",
+  "release": "5.4.2.1",
+  "name": "Restaurar transiciones de OT",
   "database_migration": false,
+  "modified_files": [
+    "backend/app/modules/work_orders/api.py",
+    "backend/app/modules/work_orders/constants.py",
+    "backend/app/modules/work_orders/repository.py",
+    "backend/app/modules/work_orders/schemas.py",
+    "backend/app/modules/work_orders/service.py"
+  ],
   "protected_paths": [
     ".git",
     "backend/.env",
     "backend/venv",
-    "frontend-react/node_modules",
-    "backups",
-    "__pycache__"
-  ],
-  "modified_files": [
-    "backend/app/modules/work_orders/api.py",
-    "backend/app/modules/work_orders/repository.py",
-    "backend/app/modules/work_orders/schemas.py",
-    "backend/app/modules/work_orders/service.py",
-    "backend/tests/test_work_orders_5_3_1.py",
-    "frontend-react/src/api/workOrdersApi.js",
-    "frontend-react/src/pages/ordenes/OrdenDetallePage.jsx",
-    "scripts/verificar_sprint_5_3_1.py",
-    "docs/SPRINT_5_3_1_DIAGNOSTICO.md"
+    "frontend-react/node_modules"
   ]
 }

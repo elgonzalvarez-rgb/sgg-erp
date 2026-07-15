@@ -207,3 +207,11 @@ class OrdenTrabajo(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+
+# Relación comercial agregada por Sprint 5.4.1.
+OrdenTrabajo.cotizaciones = relationship(
+    "Cotizacion",
+    back_populates="orden",
+    cascade="all, delete-orphan",
+    order_by="Cotizacion.version",
+)

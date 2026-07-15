@@ -1,24 +1,24 @@
-SGG ERP - RELEASE 5.3.1
+SGG ERP - RELEASE 5.4.2.1
 
-IMPORTANTE
-Esta release NO modifica:
+RESTAURA EL ENDPOINT:
+GET /work-orders/{work_order_id}/transitions
+
+CAUSA DEL ERROR:
+La página de detalle usa Promise.all para cargar la OT, los mecánicos y las
+transiciones. Como el endpoint de transiciones devolvía 404, toda la carga
+fallaba y React mostraba "Orden de trabajo no encontrada", aunque la OT sí
+existiera.
+
+INSTALAR:
+INSTALAR.bat C:\Users\elgon\Desktop\SGG
+
+VERIFICAR:
+VERIFICAR.bat C:\Users\elgon\Desktop\SGG
+
+NO MODIFICA:
+- cotizaciones
+- base de datos
 - .git
-- backend\.env
-- backend\venv
-- frontend-react\node_modules
-- migraciones Alembic
-- backups existentes
-
-INSTALACION
-1. Detener FastAPI y React.
-2. Descomprimir el ZIP.
-3. Abrir CMD dentro de SGG_RELEASE_5_3_1.
-4. Ejecutar:
-
-   INSTALAR.bat C:\Users\elgon\Desktop\SGG
-
-VERIFICACION
-   VERIFICAR.bat C:\Users\elgon\Desktop\SGG
-
-ROLLBACK
-   ROLLBACK.bat C:\Users\elgon\Desktop\SGG
+- .env
+- venv
+- node_modules

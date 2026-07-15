@@ -68,3 +68,34 @@ ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     WorkOrderStatus.DELIVERED.value: set(),
     WorkOrderStatus.CANCELLED.value: set(),
 }
+
+
+TERMINAL_STATUSES: frozenset[str] = frozenset(
+    {
+        WorkOrderStatus.DELIVERED.value,
+        WorkOrderStatus.CANCELLED.value,
+    }
+)
+
+
+COMMENT_REQUIRED_STATUSES: frozenset[str] = frozenset(
+    {
+        WorkOrderStatus.PAUSED.value,
+        WorkOrderStatus.CANCELLED.value,
+        WorkOrderStatus.WAITING_PARTS.value,
+    }
+)
+
+
+STATUS_ORDER: tuple[str, ...] = (
+    WorkOrderStatus.RECEPTION.value,
+    WorkOrderStatus.DIAGNOSIS.value,
+    WorkOrderStatus.QUOTATION.value,
+    WorkOrderStatus.WAITING_APPROVAL.value,
+    WorkOrderStatus.IN_REPAIR.value,
+    WorkOrderStatus.WAITING_PARTS.value,
+    WorkOrderStatus.PAUSED.value,
+    WorkOrderStatus.QUALITY_CONTROL.value,
+    WorkOrderStatus.COMPLETED.value,
+    WorkOrderStatus.DELIVERED.value,
+)

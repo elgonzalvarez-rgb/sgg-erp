@@ -15,13 +15,14 @@ from app.modules.work_orders.schemas import (
     WorkOrderDiagnosisUpdate,
     WorkOrderListItem,
     WorkOrderRead,
+    WorkOrderTransitionRead,
 )
 from app.modules.work_orders.service import WorkOrderService
 
 
 router = APIRouter(
     prefix="/work-orders",
-    tags=["Órdenes de Trabajo 5.3.1"],
+    tags=["Órdenes de Trabajo 5.3.2"],
 )
 
 
@@ -55,6 +56,18 @@ def list_mechanics(
     _: Usuario = Depends(require_permissions("work_orders.view")),
 ):
     return WorkOrderService(db).list_mechanics()
+
+
+@router.get(
+    "/{work_order_id}/transitions",
+    response_model=WorkOrderTransitionRead,
+)
+def get_work_order_transitions(
+    work_order_id: int,
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(require_permissions("work_orders.view")),
+):
+    return WorkOrderService(db).transitions(work_order_id)
 
 
 @router.get("/{work_order_id}", response_model=WorkOrderRead)

@@ -1,0 +1,7 @@
+{
+  "release": "5.4.1.1",
+  "installed_files": [
+    "frontend-react/src/api/workOrdersApi.js",
+    "frontend-react/src/pages/ordenes/OrdenDetallePage.jsx"
+  ]
+}

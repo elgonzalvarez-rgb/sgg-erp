@@ -8,7 +8,12 @@ from app.models.mano_obra_ot import ManoObraOT
 from app.models.orden_trabajo import OrdenTrabajo
 from app.models.repuesto_ot import RepuestoOT
 from app.models.usuario import Usuario
-from app.modules.work_orders.constants import ALLOWED_TRANSITIONS, WorkOrderStatus
+from app.modules.work_orders.constants import (
+    ALLOWED_TRANSITIONS,
+    COMMENT_REQUIRED_STATUSES,
+    TERMINAL_STATUSES,
+    WorkOrderStatus,
+)
 from app.modules.work_orders.repository import WorkOrderRepository
 from app.modules.work_orders.schemas import (
     DiscountUpdate,
@@ -39,6 +44,23 @@ class WorkOrderService:
     def list_mechanics(self):
         return self.repository.list_mechanics()
 
+    def transitions(self, work_order_id: int) -> dict:
+        work_order = self.get(work_order_id)
+        current = work_order.estado
+        allowed = sorted(ALLOWED_TRANSITIONS.get(current, set()))
+
+        return {
+            "current_status": current,
+            "allowed_statuses": allowed,
+            "terminal": current in TERMINAL_STATUSES,
+            "editable": current not in TERMINAL_STATUSES,
+            "comment_required_statuses": sorted(COMMENT_REQUIRED_STATUSES),
+            "requirements": {
+                status: self._transition_requirements(work_order, status)
+                for status in allowed
+            },
+        }
+
     def assign_mechanic(
         self,
         work_order_id: int,
@@ -46,6 +68,8 @@ class WorkOrderService:
         current_user: Usuario,
     ) -> OrdenTrabajo:
         work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+
         previous_mechanic = work_order.mecanico
         previous_id = work_order.mecanico_id
 
@@ -58,7 +82,6 @@ class WorkOrderService:
                 )
 
         new_id = mechanic.id if mechanic else None
-
         if previous_id == new_id:
             raise BadRequestException(
                 "La orden ya tiene esa asignación de mecánico."
@@ -86,8 +109,13 @@ class WorkOrderService:
         previous = work_order.estado
         new_status = data.estado.value
 
+        if previous in TERMINAL_STATUSES:
+            raise BadRequestException(
+                f"La OT está en estado terminal '{previous}' y no admite nuevos cambios."
+            )
+
         if previous == new_status:
-            return work_order
+            raise BadRequestException("La OT ya se encuentra en ese estado.")
 
         allowed = ALLOWED_TRANSITIONS.get(previous, set())
         if new_status not in allowed:
@@ -96,20 +124,26 @@ class WorkOrderService:
                 details={"allowed_statuses": sorted(allowed)},
             )
 
-        if (
-            new_status == WorkOrderStatus.QUOTATION.value
-            and not (work_order.diagnostico or "").strip()
-        ):
+        comment = (data.comentario or "").strip()
+        if new_status in COMMENT_REQUIRED_STATUSES and len(comment) < 5:
             raise BadRequestException(
-                "Debes registrar un diagnóstico antes de pasar a Cotización."
+                f"Debes informar un comentario de al menos 5 caracteres para cambiar a '{new_status}'."
+            )
+
+        missing = self._transition_requirements(work_order, new_status)
+        if missing:
+            raise BadRequestException(
+                "La OT no cumple los requisitos para realizar este cambio de estado.",
+                details={
+                    "target_status": new_status,
+                    "missing_requirements": missing,
+                },
             )
 
         work_order.estado = new_status
 
         if new_status == WorkOrderStatus.DELIVERED.value:
             work_order.fecha_salida = datetime.utcnow()
-        elif previous == WorkOrderStatus.DELIVERED.value:
-            work_order.fecha_salida = None
 
         self._history(
             work_order,
@@ -117,7 +151,7 @@ class WorkOrderService:
             action="CAMBIO_ESTADO",
             previous_status=previous,
             new_status=new_status,
-            comment=data.comentario,
+            comment=comment or None,
         )
 
         self.db.commit()
@@ -130,6 +164,7 @@ class WorkOrderService:
         current_user: Usuario,
     ) -> OrdenTrabajo:
         work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
 
         previous_diagnosis = (work_order.diagnostico or "").strip()
         previous_observations = (work_order.observaciones or "").strip()
@@ -157,9 +192,7 @@ class WorkOrderService:
             work_order,
             current_user,
             action="DIAGNOSTICO_ACTUALIZADO",
-            comment=(
-                "Se actualizaron: " + " y ".join(changed_fields) + "."
-            ),
+            comment="Se actualizaron: " + " y ".join(changed_fields) + ".",
         )
 
         self.db.commit()
@@ -172,15 +205,15 @@ class WorkOrderService:
         current_user: Usuario,
     ) -> OrdenTrabajo:
         work_order = self.get(work_order_id)
-        mechanic = self.repository.get_available_mechanic(data.mecanico_id)
+        self._ensure_editable(work_order)
 
+        mechanic = self.repository.get_available_mechanic(data.mecanico_id)
         if mechanic is None:
             raise BadRequestException(
                 "El usuario seleccionado no está disponible o no posee el rol Mecánico."
             )
 
         subtotal = round(data.horas * data.valor_hora, 2)
-
         self.repository.add_labor(
             ManoObraOT(
                 orden_id=work_order.id,
@@ -211,8 +244,9 @@ class WorkOrderService:
         current_user: Usuario,
     ) -> OrdenTrabajo:
         work_order = self.get(work_order_id)
-        item = self.repository.get_labor(item_id)
+        self._ensure_editable(work_order)
 
+        item = self.repository.get_labor(item_id)
         if item is None or item.orden_id != work_order.id:
             raise NotFoundException("Mano de obra", item_id)
 
@@ -238,8 +272,9 @@ class WorkOrderService:
         current_user: Usuario,
     ) -> OrdenTrabajo:
         work_order = self.get(work_order_id)
-        total = round(data.cantidad * data.precio, 2)
+        self._ensure_editable(work_order)
 
+        total = round(data.cantidad * data.precio, 2)
         self.repository.add_part(
             RepuestoOT(
                 orden_id=work_order.id,
@@ -269,8 +304,9 @@ class WorkOrderService:
         current_user: Usuario,
     ) -> OrdenTrabajo:
         work_order = self.get(work_order_id)
-        item = self.repository.get_part(item_id)
+        self._ensure_editable(work_order)
 
+        item = self.repository.get_part(item_id)
         if item is None or item.orden_id != work_order.id:
             raise NotFoundException("Repuesto", item_id)
 
@@ -296,6 +332,8 @@ class WorkOrderService:
         current_user: Usuario,
     ) -> OrdenTrabajo:
         work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+
         work_order.descuento = round(data.descuento, 2)
         self._recalculate(work_order)
 
@@ -309,20 +347,54 @@ class WorkOrderService:
         self.db.commit()
         return self.repository.refresh(work_order)
 
+    def _transition_requirements(
+        self,
+        work_order: OrdenTrabajo,
+        target_status: str,
+    ) -> list[str]:
+        missing: list[str] = []
+
+        if target_status in {
+            WorkOrderStatus.DIAGNOSIS.value,
+            WorkOrderStatus.IN_REPAIR.value,
+            WorkOrderStatus.QUALITY_CONTROL.value,
+        } and work_order.mecanico_id is None:
+            missing.append("Asignar un mecánico responsable.")
+
+        if target_status in {
+            WorkOrderStatus.QUOTATION.value,
+            WorkOrderStatus.WAITING_APPROVAL.value,
+            WorkOrderStatus.IN_REPAIR.value,
+            WorkOrderStatus.QUALITY_CONTROL.value,
+            WorkOrderStatus.COMPLETED.value,
+        } and not (work_order.diagnostico or "").strip():
+            missing.append("Registrar el diagnóstico técnico.")
+
+        if target_status == WorkOrderStatus.QUALITY_CONTROL.value:
+            has_work = bool(work_order.mano_obra) or bool(work_order.repuestos)
+            if not has_work:
+                missing.append(
+                    "Registrar al menos una mano de obra o un repuesto."
+                )
+
+        if target_status == WorkOrderStatus.COMPLETED.value:
+            if work_order.estado != WorkOrderStatus.QUALITY_CONTROL.value:
+                missing.append("La OT debe pasar por Control de calidad.")
+
+        return missing
+
+    @staticmethod
+    def _ensure_editable(work_order: OrdenTrabajo) -> None:
+        if work_order.estado in TERMINAL_STATUSES:
+            raise BadRequestException(
+                f"La OT en estado '{work_order.estado}' es de solo lectura."
+            )
+
     def _recalculate(self, work_order: OrdenTrabajo) -> None:
-        labor_total = sum(
-            float(item.subtotal or 0)
-            for item in work_order.mano_obra
-        )
-        parts_total = sum(
-            float(item.total or 0)
-            for item in work_order.repuestos
-        )
+        labor_total = sum(float(item.subtotal or 0) for item in work_order.mano_obra)
+        parts_total = sum(float(item.total or 0) for item in work_order.repuestos)
         subtotal = round(labor_total + parts_total, 2)
-        discount = min(
-            max(float(work_order.descuento or 0), 0),
-            subtotal,
-        )
+        discount = min(max(float(work_order.descuento or 0), 0), subtotal)
         taxable = round(subtotal - discount, 2)
         tax = round(taxable * self.TAX_RATE, 2)
 

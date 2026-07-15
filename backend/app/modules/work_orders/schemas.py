@@ -167,3 +167,13 @@ class PartCreate(BaseModel):
 
 class DiscountUpdate(BaseModel):
     descuento: float = Field(ge=0, le=1000000000)
+
+
+
+class WorkOrderTransitionRead(BaseModel):
+    current_status: str
+    allowed_statuses: list[str] = Field(default_factory=list)
+    terminal: bool
+    editable: bool
+    comment_required_statuses: list[str] = Field(default_factory=list)
+    requirements: dict[str, list[str]] = Field(default_factory=dict)

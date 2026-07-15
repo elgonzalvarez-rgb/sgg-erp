@@ -78,6 +78,14 @@ const EditarRepuesto = lazy(() =>
   import("../pages/inventario/EditarRepuesto"),
 );
 
+const CotizacionesPage = lazy(() =>
+  import("../pages/cotizaciones/CotizacionesPage"),
+);
+
+const CotizacionDetallePage = lazy(() =>
+  import("../pages/cotizaciones/CotizacionDetallePage"),
+);
+
 const NotFound = lazy(() =>
   import("../pages/NotFound"),
 );
@@ -142,6 +150,21 @@ export default function AppRouter() {
                 <Route
                   path="ot/:id"
                   element={<OrdenDetallePage />}
+                />
+              </Route>
+
+              <Route
+                element={
+                  <PermissionRoute permission="work_orders.view" />
+                }
+              >
+                <Route
+                  path="cotizaciones"
+                  element={<CotizacionesPage />}
+                />
+                <Route
+                  path="cotizaciones/:id"
+                  element={<CotizacionDetallePage />}
                 />
               </Route>
 

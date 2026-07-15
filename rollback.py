@@ -5,51 +5,36 @@ import json
 import shutil
 from pathlib import Path
 
+parser = argparse.ArgumentParser()
+parser.add_argument(
+    "project_root",
+    nargs="?",
+    default=r"C:\Users\elgon\Desktop\SGG",
+)
+args = parser.parse_args()
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "project_root",
-        nargs="?",
-        default=r"C:\Users\elgon\Desktop\SGG",
-    )
-    args = parser.parse_args()
+project = Path(args.project_root).resolve()
+pointer = project / ".sgg_last_release_backup"
 
-    project_root = Path(args.project_root).resolve()
-    pointer = project_root / ".sgg_last_release_backup"
+if not pointer.exists():
+    raise SystemExit("[ERROR] No existe información de respaldo.")
 
-    if not pointer.exists():
-        raise SystemExit("[ERROR] No existe información de respaldo.")
+backup = Path(pointer.read_text(encoding="utf-8").strip())
+metadata = json.loads(
+    (backup / "INSTALL_METADATA.json").read_text(encoding="utf-8")
+)
 
-    backup_root = Path(pointer.read_text(encoding="utf-8").strip())
-    metadata_file = backup_root / "INSTALL_METADATA.json"
+for relative in metadata["installed_files"]:
+    source = backup / relative
+    target = project / relative
 
-    if not backup_root.exists() or not metadata_file.exists():
-        raise SystemExit(f"[ERROR] Respaldo inválido: {backup_root}")
+    if source.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        print(f"[OK] Restaurado {relative}")
+    elif target.exists():
+        target.unlink()
+        print(f"[OK] Eliminado {relative}")
 
-    metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
-
-    print("=" * 70)
-    print(f"SGG ERP - ROLLBACK RELEASE {metadata['release']}")
-    print("=" * 70)
-
-    for rel in metadata["installed_files"]:
-        backup_file = backup_root / rel
-        target = project_root / rel
-
-        if backup_file.exists():
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(backup_file, target)
-            print(f"[OK] Restaurado {rel}")
-        elif target.exists():
-            target.unlink()
-            print(f"[OK] Eliminado archivo nuevo {rel}")
-
-    pointer.unlink(missing_ok=True)
-
-    print("")
-    print("ROLLBACK COMPLETADO CORRECTAMENTE")
-
-
-if __name__ == "__main__":
-    main()
+pointer.unlink(missing_ok=True)
+print("ROLLBACK 5.4.2.1 COMPLETADO CORRECTAMENTE")

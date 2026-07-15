@@ -7,6 +7,7 @@ import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
 import PeopleIcon from "@mui/icons-material/People";
 import InventoryIcon from "@mui/icons-material/Inventory";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
+import RequestQuoteIcon from "@mui/icons-material/RequestQuote";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -17,6 +18,7 @@ const MENU = [
   { texto: "Panel", icon: <DashboardIcon />, ruta: "/", permission: "dashboard.view" },
   { texto: "Recepción", icon: <FactCheckIcon />, ruta: "/recepcion", permission: "receptions.view" },
   { texto: "Órdenes", icon: <AssignmentIcon />, ruta: "/ot", permission: "work_orders.view" },
+  { texto: "Cotizaciones", icon: <RequestQuoteIcon />, ruta: "/cotizaciones", permission: "work_orders.view" },
   { texto: "Clientes", icon: <PeopleIcon />, ruta: "/clientes", permission: "clients.view" },
   { texto: "Vehículos", icon: <DirectionsCarIcon />, ruta: "/vehiculos", permission: "vehicles.view" },
   { texto: "Inventario", icon: <InventoryIcon />, ruta: "/inventario", permission: "inventory.view" },

@@ -28,6 +28,9 @@ import EngineeringIcon from "@mui/icons-material/Engineering";
 import AddIcon from "@mui/icons-material/Add";
 import SaveIcon from "@mui/icons-material/Save";
 import SyncAltIcon from "@mui/icons-material/SyncAlt";
+import LockIcon from "@mui/icons-material/Lock";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import RequestQuoteIcon from "@mui/icons-material/RequestQuote";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   actualizarDescuento,
@@ -40,21 +43,10 @@ import {
   eliminarRepuesto,
   listarMecanicos,
   obtenerOrdenTrabajo,
+  obtenerTransicionesOrden,
 } from "../../api/workOrdersApi";
+import { crearCotizacion, listarCotizaciones } from "../../api/quotesApi";
 
-const TRANSITIONS = {
-  Recepción: ["Diagnóstico", "Cancelada"],
-  Diagnóstico: ["Cotización", "En reparación", "Pausada", "Cancelada"],
-  Cotización: ["Esperando aprobación", "En reparación", "Cancelada"],
-  "Esperando aprobación": ["En reparación", "Cancelada"],
-  "En reparación": ["Esperando repuestos", "Pausada", "Control de calidad", "Cancelada"],
-  "Esperando repuestos": ["En reparación", "Cancelada"],
-  Pausada: ["Diagnóstico", "En reparación", "Cancelada"],
-  "Control de calidad": ["En reparación", "Terminada"],
-  Terminada: ["Entregada", "En reparación"],
-  Entregada: [],
-  Cancelada: [],
-};
 
 function msg(error, fallback) {
   const value = error?.response?.data?.error?.message || error?.response?.data?.detail;
@@ -73,6 +65,7 @@ export default function OrdenDetallePage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [ot, setOt] = useState(null);
+  const [transitionData, setTransitionData] = useState(null);
   const [mecanicos, setMecanicos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -94,9 +87,14 @@ export default function OrdenDetallePage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [data, mechanics] = await Promise.all([obtenerOrdenTrabajo(id), listarMecanicos()]);
+      const [data, mechanics, transitionInfo] = await Promise.all([
+        obtenerOrdenTrabajo(id),
+        listarMecanicos(),
+        obtenerTransicionesOrden(id),
+      ]);
       setOt(data);
       setMecanicos(mechanics);
+      setTransitionData(transitionInfo);
       setMechanicId(data.mecanico?.id || "");
       setDiagnosis(data.diagnostico || "");
       setObservations(data.observaciones || "");
@@ -114,9 +112,12 @@ export default function OrdenDetallePage() {
   }, [load]);
 
   const transitions = useMemo(
-    () => TRANSITIONS[ot?.estado] || [],
-    [ot?.estado],
+    () => transitionData?.allowed_statuses || [],
+    [transitionData],
   );
+
+  const isEditable = transitionData?.editable !== false;
+  const isTerminal = transitionData?.terminal === true;
 
   const diagnosisDirty = useMemo(() => {
     if (!ot) return false;
@@ -136,6 +137,8 @@ export default function OrdenDetallePage() {
       setDiagnosis(updated.diagnostico || "");
       setObservations(updated.observaciones || "");
       setDiscount(updated.descuento || 0);
+      const transitionInfo = await obtenerTransicionesOrden(id);
+      setTransitionData(transitionInfo);
       setNotice({
         open: true,
         severity: "success",
@@ -145,6 +148,31 @@ export default function OrdenDetallePage() {
     } catch (error) {
       setNotice({ open: true, severity: "error", message: msg(error, "No fue posible completar la operación.") });
       return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function openOrCreateQuote() {
+    setSaving(true);
+    try {
+      const existing = await listarCotizaciones({ orden_id: Number(id) });
+      if (existing.length) {
+        navigate(`/cotizaciones/${existing[0].id}`);
+        return;
+      }
+
+      const created = await crearCotizacion({
+        orden_id: Number(id),
+        copiar_desde_ot: true,
+      });
+      navigate(`/cotizaciones/${created.id}`);
+    } catch (error) {
+      setNotice({
+        open: true,
+        severity: "error",
+        message: msg(error, "No fue posible crear la cotización."),
+      });
     } finally {
       setSaving(false);
     }
@@ -179,6 +207,7 @@ export default function OrdenDetallePage() {
           <Button
             variant="outlined"
             startIcon={<EngineeringIcon />}
+            disabled={!isEditable}
             onClick={() => {
               setMechanicId(ot.mecanico?.id || "");
               setMechanicComment("");
@@ -187,11 +216,34 @@ export default function OrdenDetallePage() {
           >
             {ot.mecanico ? "Reasignar mecánico" : "Asignar mecánico"}
           </Button>
-          <Button variant="contained" startIcon={<SyncAltIcon />} disabled={!transitions.length} onClick={() => setStatusOpen(true)}>
+          <Button
+            variant="outlined"
+            startIcon={<RequestQuoteIcon />}
+            disabled={saving || !(ot.diagnostico || "").trim()}
+            onClick={openOrCreateQuote}
+          >
+            Cotización
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<SyncAltIcon />}
+            disabled={!transitions.length || !isEditable}
+            onClick={() => setStatusOpen(true)}
+          >
             Cambiar estado
           </Button>
         </Stack>
       </Stack>
+
+      {isTerminal && (
+        <Alert
+          severity={ot.estado === "Entregada" ? "success" : "warning"}
+          icon={<LockIcon />}
+          sx={{ mb: 2 }}
+        >
+          Esta OT está en estado terminal <strong>{ot.estado}</strong> y es de solo lectura.
+        </Alert>
+      )}
 
       <Stack sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", xl: "2fr 1fr" }, gap: 2 }}>
         <Stack sx={{ gap: 2 }}>
@@ -212,8 +264,8 @@ export default function OrdenDetallePage() {
             <CardContent>
               <Typography variant="h6">Diagnóstico técnico</Typography>
               <Divider sx={{ my: 2 }} />
-              <TextField fullWidth multiline minRows={5} label="Diagnóstico" value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} sx={{ mb: 2 }} />
-              <TextField fullWidth multiline minRows={3} label="Observaciones" value={observations} onChange={(e) => setObservations(e.target.value)} />
+              <TextField disabled={!isEditable} fullWidth multiline minRows={5} label="Diagnóstico" value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} sx={{ mb: 2 }} />
+              <TextField disabled={!isEditable} fullWidth multiline minRows={3} label="Observaciones" value={observations} onChange={(e) => setObservations(e.target.value)} />
               <Stack sx={{ alignItems: "flex-end", mt: 2 }}>
                 <Button
                   variant="contained"
@@ -226,6 +278,7 @@ export default function OrdenDetallePage() {
                     saving
                     || diagnosis.trim().length < 3
                     || !diagnosisDirty
+                    || !isEditable
                   }
                   onClick={() => action(
                     () => actualizarDiagnostico(id, {
@@ -245,7 +298,7 @@ export default function OrdenDetallePage() {
             <CardContent>
               <Stack sx={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 2 }}>
                 <Typography variant="h6">Mano de obra</Typography>
-                <Button startIcon={<AddIcon />} onClick={() => setLaborOpen(true)}>Agregar</Button>
+                <Button disabled={!isEditable} startIcon={<AddIcon />} onClick={() => setLaborOpen(true)}>Agregar</Button>
               </Stack>
               <Divider sx={{ my: 2 }} />
               <Stack sx={{ gap: 1.5 }}>
@@ -257,7 +310,7 @@ export default function OrdenDetallePage() {
                     </Box>
                     <Stack sx={{ flexDirection: "row", alignItems: "center", gap: 1 }}>
                       <Typography sx={{ fontWeight: 700 }}>{money(item.subtotal)}</Typography>
-                      <IconButton color="error" onClick={() => action(() => eliminarManoObra(id, item.id), "Mano de obra eliminada.")}><DeleteIcon /></IconButton>
+                      <IconButton disabled={!isEditable} color="error" onClick={() => action(() => eliminarManoObra(id, item.id), "Mano de obra eliminada.")}><DeleteIcon /></IconButton>
                     </Stack>
                   </Stack>
                 )) : <Alert severity="info">No hay mano de obra registrada.</Alert>}
@@ -269,7 +322,7 @@ export default function OrdenDetallePage() {
             <CardContent>
               <Stack sx={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 2 }}>
                 <Typography variant="h6">Repuestos y materiales</Typography>
-                <Button startIcon={<AddIcon />} onClick={() => setPartOpen(true)}>Agregar</Button>
+                <Button disabled={!isEditable} startIcon={<AddIcon />} onClick={() => setPartOpen(true)}>Agregar</Button>
               </Stack>
               <Divider sx={{ my: 2 }} />
               <Stack sx={{ gap: 1.5 }}>
@@ -281,7 +334,7 @@ export default function OrdenDetallePage() {
                     </Box>
                     <Stack sx={{ flexDirection: "row", alignItems: "center", gap: 1 }}>
                       <Typography sx={{ fontWeight: 700 }}>{money(item.total)}</Typography>
-                      <IconButton color="error" onClick={() => action(() => eliminarRepuesto(id, item.id), "Repuesto eliminado.")}><DeleteIcon /></IconButton>
+                      <IconButton disabled={!isEditable} color="error" onClick={() => action(() => eliminarRepuesto(id, item.id), "Repuesto eliminado.")}><DeleteIcon /></IconButton>
                     </Stack>
                   </Stack>
                 )) : <Alert severity="info">No hay repuestos registrados.</Alert>}
@@ -293,12 +346,70 @@ export default function OrdenDetallePage() {
         <Stack sx={{ gap: 2 }}>
           <Card>
             <CardContent>
+              <Typography variant="h6">Flujo de la OT</Typography>
+              <Divider sx={{ my: 2 }} />
+              <Stack sx={{ gap: 1.5 }}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                  <Typography color="text.secondary">Estado actual</Typography>
+                  <Chip color={isTerminal ? "default" : "primary"} label={ot.estado} />
+                </Stack>
+
+                {transitions.length ? (
+                  <>
+                    <Typography variant="body2" color="text.secondary">
+                      Próximos estados permitidos
+                    </Typography>
+                    {transitions.map((status) => {
+                      const missing = transitionData?.requirements?.[status] || [];
+                      return (
+                        <Box
+                          key={status}
+                          sx={{
+                            border: "1px solid",
+                            borderColor: "divider",
+                            borderRadius: 1,
+                            p: 1.5,
+                          }}
+                        >
+                          <Stack direction="row" alignItems="center" gap={1}>
+                            <CheckCircleIcon
+                              fontSize="small"
+                              color={missing.length ? "disabled" : "success"}
+                            />
+                            <Typography sx={{ fontWeight: 600 }}>{status}</Typography>
+                          </Stack>
+                          {missing.map((item) => (
+                            <Typography
+                              key={item}
+                              variant="caption"
+                              color="warning.main"
+                              display="block"
+                              sx={{ mt: 0.5 }}
+                            >
+                              • {item}
+                            </Typography>
+                          ))}
+                        </Box>
+                      );
+                    })}
+                  </>
+                ) : (
+                  <Alert severity="info">
+                    No existen transiciones disponibles desde este estado.
+                  </Alert>
+                )}
+              </Stack>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent>
               <Typography variant="h6">Resumen económico</Typography>
               <Divider sx={{ my: 2 }} />
               <Stack sx={{ gap: 1 }}>
                 <Stack direction="row" justifyContent="space-between"><Typography>Subtotal</Typography><Typography>{money(ot.subtotal)}</Typography></Stack>
-                <TextField fullWidth type="number" label="Descuento" value={discount} onChange={(e) => setDiscount(e.target.value)} sx={{ my: 1 }} />
-                <Button variant="outlined" disabled={saving} onClick={() => action(() => actualizarDescuento(id, Number(discount || 0)), "Descuento actualizado.")}>Aplicar descuento</Button>
+                <TextField disabled={!isEditable} fullWidth type="number" label="Descuento" value={discount} onChange={(e) => setDiscount(e.target.value)} sx={{ my: 1 }} />
+                <Button variant="outlined" disabled={saving || !isEditable} onClick={() => action(() => actualizarDescuento(id, Number(discount || 0)), "Descuento actualizado.")}>Aplicar descuento</Button>
                 <Stack direction="row" justifyContent="space-between"><Typography>IVA</Typography><Typography>{money(ot.iva)}</Typography></Stack>
                 <Divider />
                 <Stack direction="row" justifyContent="space-between"><Typography variant="h6">Total</Typography><Typography variant="h6">{money(ot.total)}</Typography></Stack>
@@ -355,8 +466,54 @@ export default function OrdenDetallePage() {
 
       <Dialog open={statusOpen} onClose={() => setStatusOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Cambiar estado</DialogTitle>
-        <DialogContent><FormControl fullWidth sx={{ mt: 1 }}><InputLabel>Nuevo estado</InputLabel><Select label="Nuevo estado" value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>{transitions.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}</Select></FormControl><TextField fullWidth multiline minRows={3} label="Comentario del cambio" value={statusComment} onChange={(e) => setStatusComment(e.target.value)} sx={{ mt: 2 }} /></DialogContent>
-        <DialogActions><Button onClick={() => setStatusOpen(false)}>Cancelar</Button><Button variant="contained" disabled={saving || !nextStatus} onClick={async () => {
+        <DialogContent>
+          <FormControl fullWidth sx={{ mt: 1 }}>
+            <InputLabel>Nuevo estado</InputLabel>
+            <Select
+              label="Nuevo estado"
+              value={nextStatus}
+              onChange={(e) => setNextStatus(e.target.value)}
+            >
+              {transitions.map((status) => (
+                <MenuItem key={status} value={status}>
+                  {status}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          {nextStatus && (transitionData?.requirements?.[nextStatus] || []).length > 0 && (
+            <Alert severity="warning" sx={{ mt: 2 }}>
+              {(transitionData?.requirements?.[nextStatus] || []).map((item) => (
+                <Typography key={item} variant="body2">• {item}</Typography>
+              ))}
+            </Alert>
+          )}
+
+          <TextField
+            fullWidth
+            multiline
+            minRows={3}
+            required={transitionData?.comment_required_statuses?.includes(nextStatus)}
+            label={
+              transitionData?.comment_required_statuses?.includes(nextStatus)
+                ? "Comentario obligatorio"
+                : "Comentario del cambio"
+            }
+            value={statusComment}
+            onChange={(e) => setStatusComment(e.target.value)}
+            sx={{ mt: 2 }}
+          />
+        </DialogContent>
+        <DialogActions><Button onClick={() => setStatusOpen(false)}>Cancelar</Button><Button variant="contained" disabled={
+          saving
+          || !nextStatus
+          || (transitionData?.requirements?.[nextStatus] || []).length > 0
+          || (
+            transitionData?.comment_required_statuses?.includes(nextStatus)
+            && statusComment.trim().length < 5
+          )
+        } onClick={async () => {
           const ok = await action(
             () => cambiarEstadoOrden(id, {
               estado: nextStatus,

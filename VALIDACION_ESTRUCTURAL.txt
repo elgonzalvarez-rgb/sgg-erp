@@ -1,0 +1,7 @@
+VALIDACIÓN ESTRUCTURAL OK
+
+- Export obtenerTransicionesOrden presente.
+- Import de obtenerTransicionesOrden presente.
+- Botón Cotización conectado a openOrCreateQuote.
+- No se incluyen archivos protegidos.
+- La compilación final será ejecutada por INSTALAR.bat en Windows.

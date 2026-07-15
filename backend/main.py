@@ -11,6 +11,7 @@ from app.config.settings import settings
 from app.core.error_handlers import register_exception_handlers
 from app.core.events.dispatcher import EventDispatcher
 from app.database.database import engine
+from app.modules.quotes.api import router as quotes_router
 from app.modules.receptions.api import router as receptions_router
 from app.modules.security.api import router as security_router
 from app.modules.users.api import router as usuario_router
@@ -77,6 +78,7 @@ routers = (
     repuesto_router,
     receptions_router,
     work_orders_router,
+    quotes_router,
     plan_mantenimiento_router,
     programacion_mantenimiento_router,
     factura_router,
