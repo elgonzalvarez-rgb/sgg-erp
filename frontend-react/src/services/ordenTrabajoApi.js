@@ -79,17 +79,31 @@ export async function eliminarOT(id){
 }
 
 // ===============================
-// CERRAR OT
+// CERRAR OT - CON VALIDACIONES
 // ===============================
 
-export async function cerrarOT(id){
+/**
+ * Cierra una OT con datos técnicos de cierre
+ * @param {number} id - ID de la orden
+ * @param {Object} datosClose - Datos del cierre
+ * @param {string} datosClose.cierre_resultado - Resultado (Operativo/En Reparación/Pendiente/Devuelto)
+ * @param {string} datosClose.cierre_trabajo_realizado - Trabajo realizado
+ * @param {string} datosClose.cierre_recomendaciones - Recomendaciones
+ * @param {string} datosClose.cierre_pendientes - Pendientes
+ * @param {string} datosClose.cierre_recibido_por - Quién recibió
+ * @returns {Promise<Object>} Respuesta del cierre
+ */
+export async function cerrarOT(id, datosClose){
 
-    const response=await axios.post(
-
-        `${API}/${id}/cerrar`
-
-    );
-
-    return response.data;
+    try {
+        const response = await axios.post(
+            `${API}/${id}/cerrar`,
+            datosClose
+        );
+        return response.data;
+    } catch (error) {
+        // Re-lanzar error para manejo en componente
+        throw error;
+    }
 
 }
