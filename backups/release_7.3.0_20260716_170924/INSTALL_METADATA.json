@@ -1,0 +1,8 @@
+{
+  "files": [
+    "frontend-react/src/components/layouts/Sidebar.jsx",
+    "frontend-react/src/features/agenda/agendaStorage.js",
+    "frontend-react/src/pages/agenda/AgendaPage.jsx",
+    "frontend-react/src/ux/moduleCatalog.js"
+  ]
+}

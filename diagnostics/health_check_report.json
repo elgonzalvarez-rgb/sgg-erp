@@ -1,0 +1,35 @@
+{
+  "checks": [
+    {
+      "name": "Integridad Release 7.4.0",
+      "ok": true,
+      "detail": "OK"
+    },
+    {
+      "name": "Backend compila",
+      "ok": true,
+      "detail": "compileall OK"
+    },
+    {
+      "name": "Rutas Scheduling",
+      "ok": true,
+      "detail": "ROUTES_OK"
+    },
+    {
+      "name": "PostgreSQL y tablas Scheduling",
+      "ok": true,
+      "detail": "DB_OK"
+    },
+    {
+      "name": "Estado Alembic",
+      "ok": true,
+      "detail": "20260716_0023 (head)\nINFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL."
+    },
+    {
+      "name": "Frontend compila",
+      "ok": true,
+      "detail": "npm run build OK"
+    }
+  ],
+  "ok": true
+}

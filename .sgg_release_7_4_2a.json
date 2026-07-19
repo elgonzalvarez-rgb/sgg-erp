@@ -1,0 +1,12 @@
+{
+  "release": "7.4.2A-r2",
+  "installed_at": "2026-07-16T19:22:30",
+  "target": "C:\\Users\\elgon\\Desktop\\SGG",
+  "backup": "C:\\Users\\elgon\\Desktop\\SGG\\backups\\release_7.4.2A-r2_20260716_192230",
+  "files": [
+    "backend/app/core/workflows/engine.py",
+    "backend/app/core/workflows/events.py",
+    "backend/app/core/workflows/transaction.py",
+    "backend/app/core/workflows/__init__.py"
+  ]
+}

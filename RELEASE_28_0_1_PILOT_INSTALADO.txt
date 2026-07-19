@@ -1,0 +1,4 @@
+﻿SGG 28.0.1 Pilot Esencial - ECOSER
+Instalado: 2026-07-18 17:40:50
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_9_20260718_174015
+Migracion segura: vehiculos.anio admite valor vacio

@@ -1,0 +1,21 @@
+{
+  "files": [
+    "backend/app/modules/purchasing/__init__.py",
+    "backend/app/modules/purchasing/api.py",
+    "backend/app/modules/purchasing/models.py",
+    "backend/app/modules/purchasing/schemas.py",
+    "backend/app/modules/purchasing/service.py",
+    "backend/app/schemas/cliente.py",
+    "backend/app/services/cliente_service.py",
+    "backend/main.py",
+    "backend/migrations/versions/20260715_0012_suppliers.py",
+    "backend/migrations/versions/20260715_0013_purchase_orders.py",
+    "frontend-react/src/components/layouts/Sidebar.jsx",
+    "frontend-react/src/pages/compras/OrdenCompraDetallePage.jsx",
+    "frontend-react/src/pages/compras/OrdenesCompraPage.jsx",
+    "frontend-react/src/pages/compras/ProveedoresPage.jsx",
+    "frontend-react/src/pages/recepcion/RecepcionPage.jsx",
+    "frontend-react/src/router/AppRouter.jsx",
+    "frontend-react/src/services/purchasingApi.js"
+  ]
+}

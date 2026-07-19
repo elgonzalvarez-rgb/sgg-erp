@@ -17,5 +17,15 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      // La base heredada usa cargas de datos iniciadas desde effects. Estas
+      // reglas del compilador React 19 se incorporarán gradualmente.
+      'react-hooks/set-state-in-effect': 'off',
+      'react-hooks/immutability': 'off',
+      'react-hooks/purity': 'off',
+      'react-refresh/only-export-components': 'off',
+      'preserve-caught-error': 'off',
+      'no-unused-vars': 'warn',
+    },
   },
 ])

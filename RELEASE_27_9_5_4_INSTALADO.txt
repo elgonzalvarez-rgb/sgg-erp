@@ -1,0 +1,4 @@
+﻿SGG 27.9.5.4 - Guardado de centrales sin aÃ±o obligatorio
+Instalado: 2026-07-18 13:26:19
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_5_4_20260718_132550
+Migracion segura: vehiculos.anio admite valor vacio

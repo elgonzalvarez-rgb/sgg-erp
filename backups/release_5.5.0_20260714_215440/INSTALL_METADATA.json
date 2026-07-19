@@ -1,0 +1,16 @@
+{
+  "release": "5.5.0",
+  "installed_files": [
+    "backend/app/models/__init__.py",
+    "backend/app/models/ejecucion_ot.py",
+    "backend/app/modules/work_orders/api.py",
+    "backend/app/modules/work_orders/repository.py",
+    "backend/app/modules/work_orders/schemas.py",
+    "backend/app/modules/work_orders/service.py",
+    "backend/migrations/versions/20260715_0009_work_execution.py",
+    "backend/tests/test_work_execution_5_5_0.py",
+    "frontend-react/src/api/workOrdersApi.js",
+    "frontend-react/src/pages/ordenes/OrdenDetallePage.jsx",
+    "frontend-react/src/pages/ordenes/WorkExecutionPanel.jsx"
+  ]
+}

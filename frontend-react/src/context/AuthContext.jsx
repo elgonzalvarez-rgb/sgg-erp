@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 
-import { iniciarSesion, obtenerUsuarioActual } from "../api/authApi";
+import { cerrarSesionServidor, iniciarSesion, obtenerUsuarioActual } from "../api/authApi";
 
 const AuthContext = createContext(null);
 
@@ -29,6 +29,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(
     ({ redirect = false, message = "" } = {}) => {
+      cerrarSesionServidor().catch(() => {});
       clearSession();
 
       if (message) {

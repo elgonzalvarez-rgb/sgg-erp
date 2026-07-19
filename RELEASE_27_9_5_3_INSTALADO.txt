@@ -1,0 +1,4 @@
+﻿SGG 27.9.5.3 - Piloto estable sin proxy Vite
+Instalado: 2026-07-18 13:18:17
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_5_3_20260718_131748
+Sin migraciones de base de datos

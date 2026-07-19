@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from sqlalchemy import Select, or_, select
+from sqlalchemy import Select, and_, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.cliente import Cliente
+from app.models.ejecucion_ot import EjecucionOT
 from app.models.historial_ot import HistorialOT
 from app.models.mano_obra_ot import ManoObraOT
 from app.models.orden_trabajo import OrdenTrabajo
@@ -14,7 +15,7 @@ from app.modules.security.models import Role
 
 
 class WorkOrderRepository:
-    MECHANIC_ROLE_CODE = "MECHANIC"
+    MECHANIC_ROLE_CODE = "TECNICO"
 
     def __init__(self, db: Session):
         self.db = db
@@ -25,6 +26,8 @@ class WorkOrderRepository:
             selectinload(OrdenTrabajo.cliente),
             selectinload(OrdenTrabajo.vehiculo),
             selectinload(OrdenTrabajo.mecanico),
+            selectinload(OrdenTrabajo.cotizaciones),
+            selectinload(OrdenTrabajo.recepcion_inteligente),
         )
 
     @staticmethod
@@ -45,6 +48,7 @@ class WorkOrderRepository:
         mechanic_id: int | None = None,
         limit: int = 100,
         offset: int = 0,
+        visible_mechanic_id: int | None = None,
     ) -> list[OrdenTrabajo]:
         stmt: Select = select(OrdenTrabajo).options(*self._summary_options())
 
@@ -73,6 +77,17 @@ class WorkOrderRepository:
         if mechanic_id is not None:
             stmt = stmt.where(OrdenTrabajo.mecanico_id == mechanic_id)
 
+        if visible_mechanic_id is not None:
+            stmt = stmt.where(
+                or_(
+                    OrdenTrabajo.mecanico_id == visible_mechanic_id,
+                    and_(
+                        OrdenTrabajo.mecanico_id.is_(None),
+                        OrdenTrabajo.estado.notin_(("Entregada", "Cancelada")),
+                    ),
+                )
+            )
+
         stmt = (
             stmt.order_by(
                 OrdenTrabajo.fecha_ingreso.desc(),
@@ -89,6 +104,15 @@ class WorkOrderRepository:
             select(OrdenTrabajo)
             .options(*self._detail_options())
             .where(OrdenTrabajo.id == work_order_id)
+        )
+        return self.db.scalar(stmt)
+
+    def get_for_claim(self, work_order_id: int) -> OrdenTrabajo | None:
+        stmt = (
+            select(OrdenTrabajo)
+            .options(*self._detail_options())
+            .where(OrdenTrabajo.id == work_order_id)
+            .with_for_update()
         )
         return self.db.scalar(stmt)
 
@@ -138,6 +162,37 @@ class WorkOrderRepository:
 
     def delete(self, entity) -> None:
         self.db.delete(entity)
+
+
+    def list_execution_sessions(self, work_order_id: int):
+        stmt = (
+            select(EjecucionOT)
+            .options(
+                selectinload(EjecucionOT.mecanico),
+                selectinload(EjecucionOT.iniciado_por),
+            )
+            .where(EjecucionOT.orden_id == work_order_id)
+            .order_by(EjecucionOT.id.desc())
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def get_active_execution(self, work_order_id: int):
+        stmt = (
+            select(EjecucionOT)
+            .options(
+                selectinload(EjecucionOT.mecanico),
+                selectinload(EjecucionOT.iniciado_por),
+            )
+            .where(
+                EjecucionOT.orden_id == work_order_id,
+                EjecucionOT.estado.in_(("EN_CURSO", "PAUSADA")),
+            )
+            .order_by(EjecucionOT.id.desc())
+        )
+        return self.db.scalar(stmt)
+
+    def add_execution(self, execution: EjecucionOT) -> None:
+        self.db.add(execution)
 
     def refresh(self, work_order: OrdenTrabajo) -> OrdenTrabajo:
         self.db.refresh(work_order)

@@ -1,0 +1,17 @@
+﻿SGG 29.2.1 Pro - Hotfix de migraciones Windows
+Instalado: 2026-07-18 21:32:56
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_29_2_1_20260718_213209
+Sesiones anteriores revocadas por seguridad
+Controles internos verificados: autenticacion, autorizacion e integridad
+Hotfix: componente Stack disponible en Vehiculos y Equipos
+Incluye 28.3: cotizacion y autorizacion antes de ejecutar
+Incluye 28.4: reserva, consumo, faltantes, compras y cierre financiero
+Incluye 28.5: costos reales, margen y rentabilidad por OT
+Incluye 28.6: portal cliente con acceso temporal firmado
+Incluye 28.7: reportes ejecutivos, KPIs y exportaciones
+Incluye 28.8: planes preventivos, alertas y visitas auditadas
+Incluye 28.9: planes, contrato y limites efectivos de usuarios
+Incluye 29.0: diagnostico de preparacion Pro RC para piloto y VPS
+Incluye 29.1: portal permanente revocable por cliente
+Incluye 29.2: comunicaciones y aceptacion digital de cotizaciones
+Hotfix 29.2.1: migraciones ejecutables directamente desde Windows

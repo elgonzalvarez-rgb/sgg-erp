@@ -1,0 +1,10 @@
+{
+  "release": "6.1.1",
+  "files": [
+    "backend/app/modules/purchasing/api.py",
+    "backend/app/modules/purchasing/service.py",
+    "backend/app/pdf/orden_compra_pdf.py",
+    "frontend-react/src/pages/compras/OrdenCompraDetallePage.jsx",
+    "frontend-react/src/services/purchasingApi.js"
+  ]
+}

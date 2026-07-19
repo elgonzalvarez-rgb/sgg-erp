@@ -27,7 +27,7 @@ Vehículo
 
 <Grid container spacing={2}>
 
-<Grid item xs={12} md={6}>
+<Grid size={{ xs: 12, md: 6, }}>
 
 <TextField
 label="Patente"
@@ -36,7 +36,7 @@ fullWidth
 
 </Grid>
 
-<Grid item xs={12} md={6}>
+<Grid size={{ xs: 12, md: 6, }}>
 
 <TextField
 label="Marca"
@@ -45,7 +45,7 @@ fullWidth
 
 </Grid>
 
-<Grid item xs={12} md={6}>
+<Grid size={{ xs: 12, md: 6, }}>
 
 <TextField
 label="Modelo"
@@ -54,7 +54,7 @@ fullWidth
 
 </Grid>
 
-<Grid item xs={12} md={6}>
+<Grid size={{ xs: 12, md: 6, }}>
 
 <TextField
 label="Año"
@@ -63,7 +63,7 @@ fullWidth
 
 </Grid>
 
-<Grid item xs={12} md={6}>
+<Grid size={{ xs: 12, md: 6, }}>
 
 <TextField
 label="Kilometraje"
@@ -72,7 +72,7 @@ fullWidth
 
 </Grid>
 
-<Grid item xs={12} md={6}>
+<Grid size={{ xs: 12, md: 6, }}>
 
 <TextField
 select

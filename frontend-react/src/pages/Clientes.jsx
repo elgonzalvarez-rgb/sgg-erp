@@ -115,13 +115,9 @@ return(
 
 display="flex"
 
-justifyContent="space-between"
-
-alignItems="center"
-
 mb={3}
 
->
+ sx={{ justifyContent: "space-between", alignItems: "center", }}>
 
 <Typography
 

@@ -1,0 +1,40 @@
+{
+  "release": "5.7.1.1",
+  "name": "Órdenes de Compra - instalador aislado y registro de router",
+  "requires": "5.7.0",
+  "database_migration": "20260715_0013",
+  "modified_files": [
+    "backend/app/modules/purchasing/api.py",
+    "backend/app/modules/purchasing/models.py",
+    "backend/app/modules/purchasing/schemas.py",
+    "backend/app/modules/purchasing/service.py",
+    "backend/migrations/versions/20260715_0013_purchase_orders.py",
+    "frontend-react/src/components/layouts/Sidebar.jsx",
+    "frontend-react/src/pages/compras/OrdenCompraDetallePage.jsx",
+    "frontend-react/src/pages/compras/OrdenesCompraPage.jsx",
+    "frontend-react/src/router/AppRouter.jsx",
+    "frontend-react/src/services/purchasingApi.js"
+  ],
+  "baseline_sha256": {
+    "backend/app/modules/purchasing/models.py": "8a183c2b7d2cd11d4799a90db818f1284b60cba958d6fd5ddff55a8336e609dd",
+    "backend/app/modules/purchasing/schemas.py": "d1824d7586fe940345de9cc7d85ab11bdb399311825c0c2760a61e7702cf2007",
+    "backend/app/modules/purchasing/service.py": "50885b1f35b67a302338f469005881dc7d8d4dc6d20fa38376a0bbaeb8a48460",
+    "backend/app/modules/purchasing/api.py": "15e88df47831d400e9fbc43aeeb8b31e2edc89d1f59a2409e9f7b343e4f27dc5",
+    "frontend-react/src/services/purchasingApi.js": "d2fa9a50f65429ca107d26cbe3673a392c1a7ab503c8d8eea5c43c60f100bdf4",
+    "frontend-react/src/router/AppRouter.jsx": "e2eb044824da07825865281522692f861bfb8c9efe7e1c715ed39426a090dc55",
+    "frontend-react/src/components/layouts/Sidebar.jsx": "4bef307e58a2a1a04d6ffb3c6b324efc890336ab8278e4ae6696d0c103c77d3e"
+  },
+  "protected_paths": [
+    ".git",
+    "backend/.env",
+    "backend/venv",
+    "frontend-react/node_modules",
+    "backups"
+  ],
+  "installer_fix": [
+    "Copia únicamente los archivos declarados en VERSION.json.",
+    "No recorre payload con rglob, evitando archivos residuales.",
+    "Registra purchasing_router en main.py de forma idempotente.",
+    "Acepta base Alembic ya ubicada en 0013."
+  ]
+}

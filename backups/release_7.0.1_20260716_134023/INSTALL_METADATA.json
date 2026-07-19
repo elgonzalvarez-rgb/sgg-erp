@@ -1,0 +1,12 @@
+{
+  "files": [
+    "frontend-react/src/components/inventario/InventarioTable.jsx",
+    "frontend-react/src/components/vehiculos/FiltroVehiculos.jsx",
+    "frontend-react/src/components/vehiculos/VehiculoTable.jsx",
+    "frontend-react/src/pages/clientes/ClientesPage.jsx",
+    "frontend-react/src/pages/clientes/ClientesTable.jsx",
+    "frontend-react/src/pages/inventario/InventarioPage.jsx",
+    "frontend-react/src/pages/ordenes/OrdenesPage.jsx",
+    "frontend-react/src/pages/vehiculos/VehiculosPage.jsx"
+  ]
+}

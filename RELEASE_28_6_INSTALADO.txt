@@ -1,0 +1,10 @@
+﻿SGG 28.6 Pro - Rentabilidad y Portal Cliente
+Instalado: 2026-07-18 20:51:18
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_28_6_20260718_205039
+Sesiones anteriores revocadas por seguridad
+Controles internos verificados: autenticacion, autorizacion e integridad
+Hotfix: componente Stack disponible en Vehiculos y Equipos
+Incluye 28.3: cotizacion y autorizacion antes de ejecutar
+Incluye 28.4: reserva, consumo, faltantes, compras y cierre financiero
+Incluye 28.5: costos reales, margen y rentabilidad por OT
+Incluye 28.6: portal cliente con acceso temporal firmado

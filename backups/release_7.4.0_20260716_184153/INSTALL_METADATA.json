@@ -1,0 +1,15 @@
+{
+  "files": [
+    "backend/app/models/__init__.py",
+    "backend/app/modules/scheduling/__init__.py",
+    "backend/app/modules/scheduling/api.py",
+    "backend/app/modules/scheduling/models.py",
+    "backend/app/modules/scheduling/repository.py",
+    "backend/app/modules/scheduling/schemas.py",
+    "backend/app/modules/scheduling/service.py",
+    "backend/main.py",
+    "backend/migrations/versions/20260716_0023_scheduling_persistence.py",
+    "frontend-react/src/api/schedulingApi.js",
+    "frontend-react/src/pages/agenda/AgendaPage.jsx"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "oversized_files": [
+    {
+      "file": "backend/app/modules/purchasing/service.py",
+      "lines": 4359,
+      "recommended_max": 900
+    },
+    {
+      "file": "frontend-react/src/pages/recepcion/RecepcionPage.jsx",
+      "lines": 1602,
+      "recommended_max": 650
+    },
+    {
+      "file": "backend/app/modules/purchasing/api.py",
+      "lines": 1438,
+      "recommended_max": 900
+    },
+    {
+      "file": "backend/app/modules/purchasing/schemas.py",
+      "lines": 1098,
+      "recommended_max": 900
+    },
+    {
+      "file": "frontend-react/src/pages/compras/SolicitudesCompraPage.jsx",
+      "lines": 1046,
+      "recommended_max": 650
+    },
+    {
+      "file": "backend/app/modules/purchasing/models.py",
+      "lines": 952,
+      "recommended_max": 900
+    },
+    {
+      "file": "frontend-react/src/pages/Usuarios.jsx",
+      "lines": 927,
+      "recommended_max": 650
+    },
+    {
+      "file": "frontend-react/src/pages/compras/OrdenCompraDetallePage.jsx",
+      "lines": 764,
+      "recommended_max": 650
+    },
+    {
+      "file": "frontend-react/src/services/purchasingApi.js",
+      "lines": 693,
+      "recommended_max": 600
+    }
+  ],
+  "duplicate_helpers": {
+    "frontend_money_helpers": 17,
+    "frontend_error_helpers": 13
+  },
+  "status": "ok"
+}

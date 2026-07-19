@@ -1,0 +1,21 @@
+{
+  "release": "5.6.0",
+  "installed_files": [
+    "backend/app/models/__init__.py",
+    "backend/app/models/movimiento_inventario.py",
+    "backend/app/models/repuesto.py",
+    "backend/app/models/repuesto_ot.py",
+    "backend/app/modules/work_orders/schemas.py",
+    "backend/app/modules/work_orders/service.py",
+    "backend/app/routes/repuesto.py",
+    "backend/app/schemas/repuesto.py",
+    "backend/app/services/repuesto_service.py",
+    "backend/migrations/versions/20260715_0010_inventory_intelligence.py",
+    "backend/tests/test_inventory_5_6_0.py",
+    "frontend-react/src/components/inventario/InventarioTable.jsx",
+    "frontend-react/src/pages/inventario/InventarioPage.jsx",
+    "frontend-react/src/pages/ordenes/InventoryConsumptionPanel.jsx",
+    "frontend-react/src/pages/ordenes/OrdenDetallePage.jsx",
+    "frontend-react/src/services/inventarioApi.js"
+  ]
+}

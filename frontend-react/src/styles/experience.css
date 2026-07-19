@@ -1,0 +1,16 @@
+.sgg-command-hint {
+  font-variant-numeric:
+    tabular-nums;
+}
+
+@media (hover: hover) {
+  .MuiCardActionArea-root {
+    transition:
+      transform 160ms ease,
+      background-color 160ms ease;
+  }
+
+  .MuiCardActionArea-root:hover {
+    transform: translateY(-1px);
+  }
+}

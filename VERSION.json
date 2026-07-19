@@ -1,34 +1,22 @@
 {
-  "release": "5.4.3.3",
-  "name": "Cotización profesional - verificación OpenAPI",
-  "built_from": [
-    "app(9).zip",
-    "src(2).zip"
+  "release": "27.9",
+  "name": "Seguridad y operación - Piloto portátil PC + móvil",
+  "requires": "27.7 instalada y SGG local operativo",
+  "deployment": "Windows 10 + Tailscale Serve HTTPS privado",
+  "scope": "un taller piloto",
+  "security": [
+    "API y frontend vinculados solo a localhost",
+    "HTTPS privado",
+    "límite de intentos de inicio de sesión",
+    "sesiones de 120 minutos",
+    "auditoría de accesos correctos y fallidos",
+    "cabeceras defensivas",
+    "PostgreSQL no publicado"
   ],
-  "database_migration": false,
-  "modified_files": [
-    "backend/app/modules/quotes/api.py",
-    "backend/app/modules/quotes/repository.py",
-    "backend/app/modules/quotes/schemas.py",
-    "backend/app/modules/quotes/service.py",
-    "backend/app/pdf/cotizacion_pdf.py",
-    "frontend-react/src/api/quotesApi.js",
-    "frontend-react/src/pages/cotizaciones/CotizacionDetallePage.jsx"
-  ],
-  "baseline_sha256": {
-    "backend/app/modules/quotes/api.py": "abff37e53c73f8a94c95d46f42e1afb7c8039d308d560079048911675cdd3fef",
-    "backend/app/modules/quotes/repository.py": "633e624880781ee0fade4ae073116b0043d9d2a236bf776a5339a86f04f4912b",
-    "backend/app/modules/quotes/schemas.py": "596a95151c3b99eb72ca39f63caf5ef9c5c19ef76b0e660a3bf068a8ca5ac9f9",
-    "backend/app/modules/quotes/service.py": "518170d002890790a22e2d3d5d2504d265c403f4833e98ce9207f03b7aa39a16",
-    "frontend-react/src/api/quotesApi.js": "ce133f8c1809652bf04f673d8274fd6960de6ba58ed88eed277acd4abd8999e3",
-    "frontend-react/src/pages/cotizaciones/CotizacionDetallePage.jsx": "14853e65254e55ce45f6253b5a11da65fece0c7082c6b73b5355c320d850bc4a"
-  },
-  "protected_paths": [
-    ".git",
-    "backend/.env",
-    "backend/venv",
-    "frontend-react/node_modules",
-    "backups"
-  ],
-  "installer_fix": "La validación consulta main.app.openapi()['paths'], la fuente oficial de rutas publicadas por FastAPI."
+  "operations": [
+    "inicio y cierre controlado",
+    "verificación de salud",
+    "respaldo PostgreSQL con retención de 14 días",
+    "logs locales de diagnóstico"
+  ]
 }

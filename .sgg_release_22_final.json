@@ -1,0 +1,10 @@
+{
+  "backup": "C:\\Users\\elgon\\Desktop\\SGG\\_release_backups\\release_22_final_20260717_131149",
+  "files": [
+    "frontend-react\\src\\theme\\theme.js",
+    "frontend-react\\src\\pages\\Dashboard\\Dashboard.jsx",
+    "frontend-react\\src\\components\\layouts\\Navbar.jsx",
+    "frontend-react\\src\\components\\layouts\\Sidebar.jsx"
+  ],
+  "installed_at": "2026-07-17T13:11:49.834423"
+}

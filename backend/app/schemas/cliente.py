@@ -8,15 +8,43 @@ from pydantic import (
 
 
 class ClienteBase(BaseModel):
-    nombre: str = Field(min_length=2, max_length=200)
-    giro: str | None = Field(default=None, max_length=150)
-    contacto: str | None = Field(default=None, max_length=150)
-    telefono: str | None = Field(default=None, max_length=30)
+    rut: str = Field(
+        min_length=7,
+        max_length=20,
+    )
+    nombre: str = Field(
+        min_length=2,
+        max_length=200,
+    )
+    giro: str | None = Field(
+        default=None,
+        max_length=150,
+    )
+    contacto: str | None = Field(
+        default=None,
+        max_length=150,
+    )
+    telefono: str | None = Field(
+        default=None,
+        max_length=30,
+    )
     email: EmailStr | None = None
-    direccion: str | None = Field(default=None, max_length=250)
-    comuna: str | None = Field(default=None, max_length=100)
-    ciudad: str | None = Field(default=None, max_length=100)
-    region: str | None = Field(default=None, max_length=100)
+    direccion: str | None = Field(
+        default=None,
+        max_length=250,
+    )
+    comuna: str | None = Field(
+        default=None,
+        max_length=100,
+    )
+    ciudad: str | None = Field(
+        default=None,
+        max_length=100,
+    )
+    region: str | None = Field(
+        default=None,
+        max_length=100,
+    )
     condicion_pago: str | None = Field(
         default=None,
         max_length=100,
@@ -27,88 +55,83 @@ class ClienteBase(BaseModel):
     )
     activo: bool = True
 
-    @field_validator("nombre")
+    @field_validator("rut", "nombre")
     @classmethod
-    def limpiar_nombre(cls, value: str) -> str:
-        value = value.strip()
+    def clean_required(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        # ClienteRead puede recibir datos históricos incompletos.
+        # ClienteCreate mantiene rut y nombre como obligatorios.
+        if value is None:
+            return None
 
-        if not value:
-            raise ValueError("El nombre del cliente es obligatorio.")
-
-        return value
+        return value.strip()
 
 
 class ClienteCreate(ClienteBase):
-    # El RUT sigue siendo obligatorio para todos los clientes nuevos.
-    rut: str = Field(min_length=7, max_length=20)
-
-    @field_validator("rut")
-    @classmethod
-    def limpiar_rut(cls, value: str) -> str:
-        value = value.strip().upper()
-
-        if not value:
-            raise ValueError("El RUT del cliente es obligatorio.")
-
-        return value
+    pass
 
 
 class ClienteUpdate(BaseModel):
     rut: str | None = Field(
         default=None,
-        min_length=7,
         max_length=20,
     )
     nombre: str | None = Field(
         default=None,
-        min_length=2,
         max_length=200,
     )
-    giro: str | None = Field(default=None, max_length=150)
-    contacto: str | None = Field(default=None, max_length=150)
-    telefono: str | None = Field(default=None, max_length=30)
+    giro: str | None = None
+    contacto: str | None = None
+    telefono: str | None = None
     email: EmailStr | None = None
-    direccion: str | None = Field(default=None, max_length=250)
-    comuna: str | None = Field(default=None, max_length=100)
-    ciudad: str | None = Field(default=None, max_length=100)
-    region: str | None = Field(default=None, max_length=100)
-    condicion_pago: str | None = Field(
-        default=None,
-        max_length=100,
-    )
-    observaciones: str | None = Field(
-        default=None,
-        max_length=4000,
-    )
+    direccion: str | None = None
+    comuna: str | None = None
+    ciudad: str | None = None
+    region: str | None = None
+    condicion_pago: str | None = None
+    observaciones: str | None = None
     activo: bool | None = None
 
-    @field_validator("rut", "nombre")
+    @field_validator(
+        "rut",
+        "nombre",
+        "giro",
+        "contacto",
+        "telefono",
+        "direccion",
+        "comuna",
+        "ciudad",
+        "region",
+        "condicion_pago",
+        "observaciones",
+    )
     @classmethod
-    def limpiar_textos_requeridos(
+    def clean_optional(
         cls,
         value: str | None,
     ) -> str | None:
         if value is None:
             return None
 
-        value = value.strip()
-
-        if not value:
-            raise ValueError(
-                "El campo no puede contener solamente espacios."
-            )
-
-        return value
+        cleaned = value.strip()
+        return cleaned or None
 
 
 class ClienteRead(ClienteBase):
     id: int
 
-    # Compatibilidad temporal con registros históricos.
-    # Los clientes nuevos continúan exigiendo RUT mediante ClienteCreate.
-    rut: str | None = None
+    # Compatibilidad de lectura con registros históricos que fueron
+    # creados antes de que RUT fuera obligatorio en el ERP.
+    rut: str | None = Field(
+        default=None,
+        max_length=20,
+    )
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+    )
 
 
 ClienteResponse = ClienteRead

@@ -1,7 +1,10 @@
-backend/app/modules/quotes/api.py
-backend/app/modules/quotes/repository.py
-backend/app/modules/quotes/schemas.py
-backend/app/modules/quotes/service.py
-backend/app/pdf/cotizacion_pdf.py
-frontend-react/src/api/quotesApi.js
-frontend-react/src/pages/cotizaciones/CotizacionDetallePage.jsx
+backend/app/modules/purchasing/api.py
+backend/app/modules/purchasing/models.py
+backend/app/modules/purchasing/schemas.py
+backend/app/modules/purchasing/service.py
+backend/migrations/versions/20260715_0013_purchase_orders.py
+frontend-react/src/components/layouts/Sidebar.jsx
+frontend-react/src/pages/compras/OrdenCompraDetallePage.jsx
+frontend-react/src/pages/compras/OrdenesCompraPage.jsx
+frontend-react/src/router/AppRouter.jsx
+frontend-react/src/services/purchasingApi.js

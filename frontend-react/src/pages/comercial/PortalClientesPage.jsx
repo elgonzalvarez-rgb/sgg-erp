@@ -1,0 +1,17 @@
+import { useEffect, useState } from "react";
+import { Alert, Box, Button, Card, CardContent, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { obtenerClientes } from "../../api/clientesApi";
+import { crearAccesoPortal, crearAccesoPermanente, listarComunicaciones, obtenerPortalCliente, registrarComunicacion } from "../../api/commercialExperienceApi";
+
+export default function PortalClientesPage() {
+  const [clients, setClients] = useState([]); const [id, setId] = useState(""); const [snapshot, setSnapshot] = useState(null); const [link, setLink] = useState(""); const [notice, setNotice] = useState(""); const [communications,setCommunications]=useState([]);
+  useEffect(() => { obtenerClientes().then((value) => setClients(Array.isArray(value) ? value : value?.data || [])).catch(() => setClients([])); }, []);
+  async function load(clientId) { setId(clientId); setLink(""); setSnapshot(clientId ? await obtenerPortalCliente(clientId) : null); setCommunications(clientId ? await listarComunicaciones(clientId) : []); }
+  async function createLink() { const access = await crearAccesoPortal({ cliente_id: Number(id), vigencia_horas: 168 }); const url = `${window.location.origin}${access.path}`; setLink(url); await navigator.clipboard?.writeText(url); setNotice("Enlace seguro copiado. Expira en 7 días."); }
+  async function createPermanent(){const access=await crearAccesoPermanente(id);const url=`${window.location.origin}${access.path}`;setLink(url);await navigator.clipboard?.writeText(url);setNotice("Acceso permanente revocable copiado.");}
+  async function logDelivery(){await registrarComunicacion({cliente_id:Number(id),channel:"WHATSAPP",event:"PORTAL_COMPARTIDO",message:`Acceso al portal compartido: ${link}`,reference_type:"PORTAL"});setCommunications(await listarComunicaciones(id));setNotice("Comunicación registrada.");}
+  return <Stack spacing={3}><Box><Typography variant="h4" sx={{ fontWeight: 700 }}>Portal del cliente</Typography><Typography color="text.secondary">Seguimiento permanente, documentos y decisiones comerciales auditadas.</Typography></Box>
+    <Card><CardContent><Stack gap={2}><TextField select label="Cliente" value={id} onChange={(e) => load(e.target.value)}>{clients.map((client) => <MenuItem key={client.id} value={client.id}>{client.nombre} · {client.rut}</MenuItem>)}</TextField><Stack direction={{xs:"column",sm:"row"}} gap={1}><Button variant="contained" disabled={!id} onClick={createPermanent}>Crear acceso permanente</Button><Button variant="outlined" disabled={!id} onClick={createLink}>Acceso temporal 7 días</Button><Button disabled={!link} onClick={logDelivery}>Registrar envío</Button></Stack>{notice && <Alert severity="success">{notice}</Alert>}{link && <TextField fullWidth value={link} label="Enlace para enviar al cliente" InputProps={{ readOnly: true }}/>}</Stack></CardContent></Card>
+    {snapshot && <Card><CardContent><Typography variant="h6">{snapshot.nombre}</Typography><Typography>{snapshot.vehiculos.length} activo(s) · {snapshot.ordenes.length} OT · {snapshot.cotizaciones.length} cotización(es)</Typography><Typography sx={{mt:2,fontWeight:700}}>Comunicaciones registradas: {communications.length}</Typography>{communications.slice(0,5).map(c=><Typography key={c.id} variant="body2">{c.channel} · {c.event} · {new Date(c.created_at).toLocaleString("es-CL")}</Typography>)}</CardContent></Card>}
+  </Stack>;
+}

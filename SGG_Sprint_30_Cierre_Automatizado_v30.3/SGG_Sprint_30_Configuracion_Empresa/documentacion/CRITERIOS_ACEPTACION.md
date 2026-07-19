@@ -1,0 +1,12 @@
+# Criterios de aceptación — Sprint 30
+- [ ] La API inicia sin errores.
+- [ ] GET `/configuracion/empresa` crea o devuelve un registro único.
+- [ ] PUT `/configuracion/empresa` persiste los cambios.
+- [ ] Las sucursales se listan correctamente.
+- [ ] No pueden existir códigos de sucursal duplicados.
+- [ ] Solo una sucursal queda marcada como principal.
+- [ ] El frontend compila.
+- [ ] La pantalla muestra estados de carga, error y confirmación.
+- [ ] El azul corporativo predeterminado es `#145DA0`.
+- [ ] La interfaz presenta `Control + S`.
+- [ ] El rollback restaura los archivos modificados.

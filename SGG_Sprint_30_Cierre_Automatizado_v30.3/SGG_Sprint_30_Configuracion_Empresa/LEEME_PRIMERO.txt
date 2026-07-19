@@ -1,0 +1,20 @@
+SGG SPRINT 30 - CIERRE AUTOMATIZADO v30.3
+
+CORRECCIONES:
+- `param` vuelve a ser la primera instrucción válida de PowerShell.
+- El instalador jamás acepta su propia carpeta como destino.
+- La ruta predeterminada es:
+  C:\Users\elgon\Desktop\SGG
+- El BAT muestra el proyecto objetivo antes de copiar.
+
+EJECUCIÓN:
+1. Descomprime el ZIP.
+2. Cierra Vite y Uvicorn.
+3. Ejecuta:
+   instalar_aqui\INSTALAR_Y_VERIFICAR_SPRINT_30.bat
+
+Debe mostrar:
+  Proyecto objetivo: C:\Users\elgon\Desktop\SGG
+  SGG real detectado en: C:\Users\elgon\Desktop\SGG
+
+No uses una carpeta llamada backend/frontend-react dentro del paquete como destino.

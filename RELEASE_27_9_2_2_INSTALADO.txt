@@ -1,0 +1,3 @@
+﻿SGG 27.9.2.2 - Hotfix formulario de vehiculo
+Instalado: 2026-07-18 12:13:33
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_2_2_20260718_121300

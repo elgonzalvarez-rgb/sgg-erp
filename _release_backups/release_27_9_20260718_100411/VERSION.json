@@ -1,0 +1,22 @@
+{
+  "release": "27.9",
+  "name": "Seguridad y operación - Piloto portátil PC + móvil",
+  "requires": "27.7 instalada y SGG local operativo",
+  "deployment": "Windows 10 + Tailscale Serve HTTPS privado",
+  "scope": "un taller piloto",
+  "security": [
+    "API y frontend vinculados solo a localhost",
+    "HTTPS privado",
+    "límite de intentos de inicio de sesión",
+    "sesiones de 120 minutos",
+    "auditoría de accesos correctos y fallidos",
+    "cabeceras defensivas",
+    "PostgreSQL no publicado"
+  ],
+  "operations": [
+    "inicio y cierre controlado",
+    "verificación de salud",
+    "respaldo PostgreSQL con retención de 14 días",
+    "logs locales de diagnóstico"
+  ]
+}

@@ -1,0 +1,7 @@
+﻿SGG 28.2.2 Seguridad Comercial Unificada
+Instalado: 2026-07-18 19:30:50
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_28_2_2_20260718_193012
+Sesiones anteriores revocadas por seguridad
+Controles internos verificados: autenticacion, autorizacion e integridad
+Hotfix: componente Stack disponible en Vehiculos y Equipos
+Hotfix: OT antiguas admiten valores nulos sin bloquear la pantalla

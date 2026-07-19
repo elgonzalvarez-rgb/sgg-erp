@@ -1,0 +1,9 @@
+{
+  "release": "Sprint 30.3",
+  "nombre": "Configuración empresarial y sucursales",
+  "fecha": "2026-07-18",
+  "base_esperada": "SGG ERP Release 29.4 o compatible",
+  "tipo": "Feature Pack incremental",
+  "advertencia": "La integración de AppRouter y Sidebar se documenta porque no se dispuso del ZIP maestro exacto.",
+  "correccion": "Orden correcto de param y detección estricta de la raíz real de SGG."
+}

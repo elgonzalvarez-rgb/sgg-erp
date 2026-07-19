@@ -8,6 +8,7 @@ from app.core.security import crear_token, hash_password, verificar_password
 from app.models.usuario import Usuario
 from app.modules.security.models import Role
 from app.modules.usuarios.schemas import UserCreate, UserSession, UserUpdate
+from app.modules.security.session_service import SessionService
 
 
 class UserService:
@@ -32,15 +33,8 @@ class UserService:
         self.db.refresh(usuario)
         return self.get(usuario.id)
 
-    @staticmethod
-    def access_token(usuario: Usuario) -> str:
-        return crear_token(
-            {
-                "sub": str(usuario.id),
-                "correo": usuario.correo,
-                "role": usuario.role.code if usuario.role else usuario.rol.upper(),
-            }
-        )
+    def access_token(self, usuario: Usuario) -> str:
+        return SessionService(self.db).create(usuario.id)[0]
 
     @staticmethod
     def session(usuario: Usuario) -> UserSession:
@@ -85,6 +79,12 @@ class UserService:
         )
         if existing:
             raise ConflictException("Ya existe un usuario con ese correo.")
+        if data.activo:
+            from app.modules.commercial_experience.service import CommercialExperienceService
+            try:
+                CommercialExperienceService(self.db).ensure_user_capacity()
+            except ValueError as exc:
+                raise ConflictException(str(exc)) from exc
 
         role = self._get_role(data.role_code)
         usuario = Usuario(
@@ -117,6 +117,12 @@ class UserService:
 
         if "nombre" in changes:
             usuario.nombre = changes["nombre"]
+        if changes.get("activo") is True and not usuario.activo:
+            from app.modules.commercial_experience.service import CommercialExperienceService
+            try:
+                CommercialExperienceService(self.db).ensure_user_capacity()
+            except ValueError as exc:
+                raise ConflictException(str(exc)) from exc
         if "activo" in changes:
             usuario.activo = changes["activo"]
         if changes.get("password"):

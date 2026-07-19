@@ -46,6 +46,7 @@ def generar_pdf_ot(
 
 
     story = []
+    es_interna = getattr(orden, "modalidad_operacion", "") == "MANTENIMIENTO_ACTIVO_PROPIO"
 
 
 
@@ -96,10 +97,11 @@ def generar_pdf_ot(
     )
 
 
-    crear_servicios(
-        story,
-        orden
-    )
+    if not es_interna:
+        crear_servicios(
+            story,
+            orden
+        )
 
 
     crear_repuestos(
@@ -114,10 +116,11 @@ def generar_pdf_ot(
     # =====================================
 
 
-    crear_totales(
-        story,
-        orden
-    )
+    if not es_interna:
+        crear_totales(
+            story,
+            orden
+        )
 
 
 

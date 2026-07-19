@@ -1,0 +1,748 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy.orm import Session
+
+from app.core.exceptions import BadRequestException, NotFoundException
+from app.models.ejecucion_ot import EjecucionOT
+from app.models.historial_ot import HistorialOT
+from app.models.mano_obra_ot import ManoObraOT
+from app.models.orden_trabajo import OrdenTrabajo
+from app.models.repuesto_ot import RepuestoOT
+from app.models.usuario import Usuario
+from app.modules.work_orders.constants import (
+    ALLOWED_TRANSITIONS,
+    COMMENT_REQUIRED_STATUSES,
+    TERMINAL_STATUSES,
+    WorkOrderStatus,
+)
+from app.modules.work_orders.repository import WorkOrderRepository
+from app.modules.quotes.constants import QuoteStatus
+from app.services.repuesto_service import RepuestoService
+from app.core.client_policies import is_ecoser
+from app.modules.work_orders.schemas import (
+    DiscountUpdate,
+    LaborCreate,
+    PartCreate,
+    WorkOrderAssignMechanic,
+    WorkOrderChangeStatus,
+    WorkOrderDiagnosisUpdate,
+    ExecutionComment,
+    TechnicalLogCreate,
+)
+
+
+class WorkOrderService:
+    TAX_RATE = 0.19
+
+    def __init__(self, db: Session, current_user: Usuario | None = None):
+        self.db = db
+        self.repository = WorkOrderRepository(db)
+        self.current_user = current_user
+
+    def list(self, **filters):
+        if self._is_mechanic():
+            filters["visible_mechanic_id"] = self.current_user.id
+        return self.repository.list(**filters)
+
+    def get(self, work_order_id: int) -> OrdenTrabajo:
+        work_order = self.repository.get(work_order_id)
+        if work_order is None:
+            raise NotFoundException("Orden de trabajo", work_order_id)
+        if (
+            self._is_mechanic()
+            and work_order.mecanico_id not in (None, self.current_user.id)
+        ):
+            raise NotFoundException("Orden de trabajo", work_order_id)
+        return work_order
+
+    def claim(self, work_order_id: int) -> OrdenTrabajo:
+        if not self._is_mechanic():
+            raise BadRequestException("Solo un usuario con rol Técnico puede tomar un trabajo.")
+        work_order = self.repository.get_for_claim(work_order_id)
+        if work_order is None:
+            raise NotFoundException("Orden de trabajo", work_order_id)
+        if work_order.mecanico_id == self.current_user.id:
+            return work_order
+        if work_order.mecanico_id is not None:
+            raise BadRequestException("La recepción ya fue tomada por otro mecánico.")
+        if work_order.estado in TERMINAL_STATUSES or (
+            is_ecoser(work_order.cliente)
+            and work_order.estado == WorkOrderStatus.COMPLETED.value
+        ):
+            raise BadRequestException("La OT ya está cerrada y no puede tomarse.")
+        work_order.mecanico_id = self.current_user.id
+        previous_status = work_order.estado
+        if is_ecoser(work_order.cliente):
+            work_order.estado = WorkOrderStatus.IN_REPAIR.value
+        self._history(
+            work_order,
+            self.current_user,
+            action="TRABAJO_TOMADO",
+            comment=f"Recepción tomada por {self.current_user.nombre}.",
+        )
+        if work_order.estado != previous_status:
+            self._history(
+                work_order,
+                self.current_user,
+                action="CAMBIO_ESTADO_AUTOMATICO",
+                previous_status=previous_status,
+                new_status=work_order.estado,
+                comment="Trabajo interno Ecoser iniciado por el Técnico.",
+            )
+        self.db.commit()
+        return self.repository.refresh(work_order)
+
+    def list_mechanics(self):
+        return self.repository.list_mechanics()
+
+    def transitions(self, work_order_id: int) -> dict:
+        work_order = self.get(work_order_id)
+        current = work_order.estado
+        allowed_set = set(ALLOWED_TRANSITIONS.get(current, set()))
+        if is_ecoser(work_order.cliente):
+            ecoser_transitions = {
+                WorkOrderStatus.RECEPTION.value: {WorkOrderStatus.IN_REPAIR.value, WorkOrderStatus.CANCELLED.value},
+                WorkOrderStatus.DIAGNOSIS.value: {WorkOrderStatus.IN_REPAIR.value, WorkOrderStatus.CANCELLED.value},
+                WorkOrderStatus.IN_REPAIR.value: {WorkOrderStatus.QUALITY_CONTROL.value, WorkOrderStatus.CANCELLED.value},
+                WorkOrderStatus.QUALITY_CONTROL.value: {WorkOrderStatus.IN_REPAIR.value, WorkOrderStatus.COMPLETED.value},
+            }
+            allowed_set = ecoser_transitions.get(current, set())
+        if self._is_mechanic():
+            allowed_set = set()
+        allowed = sorted(allowed_set)
+
+        terminal = current in TERMINAL_STATUSES or (
+            is_ecoser(work_order.cliente) and current == WorkOrderStatus.COMPLETED.value
+        )
+
+        return {
+            "current_status": current,
+            "allowed_statuses": allowed,
+            "terminal": terminal,
+            "editable": (
+                not terminal
+                and (not self._is_mechanic() or work_order.mecanico_id == self.current_user.id)
+            ),
+            "comment_required_statuses": sorted(COMMENT_REQUIRED_STATUSES),
+            "requirements": {
+                status: self._transition_requirements(work_order, status)
+                for status in allowed
+            },
+        }
+
+    def assign_mechanic(
+        self,
+        work_order_id: int,
+        data: WorkOrderAssignMechanic,
+        current_user: Usuario,
+    ) -> OrdenTrabajo:
+        self.current_user = current_user
+        if self._is_mechanic():
+            raise BadRequestException("Un mecánico no puede reasignar trabajos. Debe usar Tomar recepción.")
+        work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+
+        previous_mechanic = work_order.mecanico
+        previous_id = work_order.mecanico_id
+
+        mechanic = None
+        if data.mecanico_id is not None:
+            mechanic = self.repository.get_available_mechanic(data.mecanico_id)
+            if mechanic is None:
+                raise BadRequestException(
+                    "El usuario seleccionado no está disponible o no posee el rol Técnico."
+                )
+
+        new_id = mechanic.id if mechanic else None
+        if previous_id == new_id:
+            raise BadRequestException(
+                "La orden ya tiene esa asignación de mecánico."
+            )
+
+        work_order.mecanico_id = new_id
+        self._history(
+            work_order,
+            current_user,
+            action="ASIGNACION_MECANICO",
+            comment=data.comentario
+            or self._mechanic_comment(previous_mechanic, mechanic),
+        )
+
+        self.db.commit()
+        return self.repository.refresh(work_order)
+
+    def change_status(
+        self,
+        work_order_id: int,
+        data: WorkOrderChangeStatus,
+        current_user: Usuario,
+    ) -> OrdenTrabajo:
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_mechanic_assignment(work_order)
+        if self._is_mechanic():
+            raise BadRequestException(
+                "El Técnico no aprueba ni cierra estados. Debe finalizar el trabajo y enviarlo al Supervisor."
+            )
+        previous = work_order.estado
+        new_status = data.estado.value
+
+        if previous in TERMINAL_STATUSES or (
+            is_ecoser(work_order.cliente) and previous == WorkOrderStatus.COMPLETED.value
+        ):
+            raise BadRequestException(
+                f"La OT está en estado terminal '{previous}' y no admite nuevos cambios."
+            )
+
+        if previous == new_status:
+            raise BadRequestException("La OT ya se encuentra en ese estado.")
+
+        allowed = set(ALLOWED_TRANSITIONS.get(previous, set()))
+        if is_ecoser(work_order.cliente):
+            allowed = {
+                WorkOrderStatus.RECEPTION.value: {WorkOrderStatus.IN_REPAIR.value, WorkOrderStatus.CANCELLED.value},
+                WorkOrderStatus.DIAGNOSIS.value: {WorkOrderStatus.IN_REPAIR.value, WorkOrderStatus.CANCELLED.value},
+                WorkOrderStatus.IN_REPAIR.value: {WorkOrderStatus.QUALITY_CONTROL.value, WorkOrderStatus.CANCELLED.value},
+                WorkOrderStatus.QUALITY_CONTROL.value: {WorkOrderStatus.IN_REPAIR.value, WorkOrderStatus.COMPLETED.value},
+            }.get(previous, set())
+        if new_status not in allowed:
+            raise BadRequestException(
+                f"No se permite cambiar la OT desde '{previous}' a '{new_status}'.",
+                details={"allowed_statuses": sorted(allowed)},
+            )
+
+        comment = (data.comentario or "").strip()
+        if new_status in COMMENT_REQUIRED_STATUSES and len(comment) < 5:
+            raise BadRequestException(
+                f"Debes informar un comentario de al menos 5 caracteres para cambiar a '{new_status}'."
+            )
+
+        missing = self._transition_requirements(work_order, new_status)
+        if missing:
+            raise BadRequestException(
+                "La OT no cumple los requisitos para realizar este cambio de estado.",
+                details={
+                    "target_status": new_status,
+                    "missing_requirements": missing,
+                },
+            )
+
+        work_order.estado = new_status
+
+        if new_status == WorkOrderStatus.DELIVERED.value:
+            work_order.fecha_salida = datetime.utcnow()
+
+        self._history(
+            work_order,
+            current_user,
+            action="CAMBIO_ESTADO",
+            previous_status=previous,
+            new_status=new_status,
+            comment=comment or None,
+        )
+
+        self.db.commit()
+        return self.repository.refresh(work_order)
+
+    def update_diagnosis(
+        self,
+        work_order_id: int,
+        data: WorkOrderDiagnosisUpdate,
+        current_user: Usuario,
+    ) -> OrdenTrabajo:
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+
+        previous_diagnosis = (work_order.diagnostico or "").strip()
+        previous_observations = (work_order.observaciones or "").strip()
+        new_diagnosis = data.diagnostico
+        new_observations = data.observaciones or ""
+
+        diagnosis_changed = previous_diagnosis != new_diagnosis
+        observations_changed = previous_observations != new_observations
+
+        if not diagnosis_changed and not observations_changed:
+            raise BadRequestException(
+                "No existen cambios en el diagnóstico ni en las observaciones."
+            )
+
+        work_order.diagnostico = new_diagnosis
+        work_order.observaciones = data.observaciones
+
+        changed_fields: list[str] = []
+        if diagnosis_changed:
+            changed_fields.append("diagnóstico")
+        if observations_changed:
+            changed_fields.append("observaciones")
+
+        self._history(
+            work_order,
+            current_user,
+            action="DIAGNOSTICO_ACTUALIZADO",
+            comment="Se actualizaron: " + " y ".join(changed_fields) + ".",
+        )
+
+        self.db.commit()
+        return self.repository.refresh(work_order)
+
+    def add_labor(
+        self,
+        work_order_id: int,
+        data: LaborCreate,
+        current_user: Usuario,
+    ) -> OrdenTrabajo:
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+
+        mechanic = self.repository.get_available_mechanic(data.mecanico_id)
+        if mechanic is None:
+            raise BadRequestException(
+                "El usuario seleccionado no está disponible o no posee el rol Técnico."
+            )
+
+        internal = is_ecoser(work_order.cliente)
+        hourly_rate = 0 if internal else data.valor_hora
+        subtotal = round(data.horas * hourly_rate, 2)
+        self.repository.add_labor(
+            ManoObraOT(
+                orden_id=work_order.id,
+                mecanico_id=mechanic.id,
+                descripcion=data.descripcion,
+                horas=data.horas,
+                valor_hora=hourly_rate,
+                subtotal=subtotal,
+            )
+        )
+
+        self._history(
+            work_order,
+            current_user,
+            action="MANO_OBRA_AGREGADA",
+            comment=f"{data.descripcion}: {data.horas} h.",
+        )
+
+        self.db.flush()
+        self._recalculate(work_order)
+        self.db.commit()
+        return self.repository.refresh(work_order)
+
+    def delete_labor(
+        self,
+        work_order_id: int,
+        item_id: int,
+        current_user: Usuario,
+    ) -> OrdenTrabajo:
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+
+        item = self.repository.get_labor(item_id)
+        if item is None or item.orden_id != work_order.id:
+            raise NotFoundException("Mano de obra", item_id)
+
+        description = item.descripcion
+        self.repository.delete(item)
+        self.db.flush()
+
+        self._history(
+            work_order,
+            current_user,
+            action="MANO_OBRA_ELIMINADA",
+            comment=description,
+        )
+
+        self._recalculate(work_order)
+        self.db.commit()
+        return self.repository.refresh(work_order)
+
+    def add_part(
+        self,
+        work_order_id: int,
+        data: PartCreate,
+        current_user: Usuario,
+    ) -> OrdenTrabajo:
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+
+        inventory_item = None
+        if data.repuesto_id is not None:
+            inventory_item = RepuestoService(self.db).consume_for_order(
+                data.repuesto_id,
+                data.cantidad,
+                work_order.id,
+                current_user,
+            )
+
+        unit_price = 0 if is_ecoser(work_order.cliente) else data.precio
+        total = round(data.cantidad * unit_price, 2)
+        self.repository.add_part(
+            RepuestoOT(
+                orden_id=work_order.id,
+                repuesto_id=data.repuesto_id,
+                descripcion=(inventory_item.nombre if inventory_item else data.descripcion),
+                cantidad=data.cantidad,
+                precio=unit_price,
+                total=total,
+            )
+        )
+
+        self._history(
+            work_order,
+            current_user,
+            action="REPUESTO_AGREGADO",
+            comment=f"{data.descripcion}: {data.cantidad} unidad(es).",
+        )
+
+        self.db.flush()
+        self._recalculate(work_order)
+        self.db.commit()
+        return self.repository.refresh(work_order)
+
+    def delete_part(
+        self,
+        work_order_id: int,
+        item_id: int,
+        current_user: Usuario,
+    ) -> OrdenTrabajo:
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+
+        item = self.repository.get_part(item_id)
+        if item is None or item.orden_id != work_order.id:
+            raise NotFoundException("Repuesto", item_id)
+
+        description = item.descripcion or "Repuesto"
+        if item.repuesto_id is not None:
+            RepuestoService(self.db).reverse_order_consumption(
+                item.repuesto_id,
+                float(item.cantidad or 0),
+                work_order.id,
+                current_user,
+            )
+        self.repository.delete(item)
+        self.db.flush()
+
+        self._history(
+            work_order,
+            current_user,
+            action="REPUESTO_ELIMINADO",
+            comment=description,
+        )
+
+        self._recalculate(work_order)
+        self.db.commit()
+        return self.repository.refresh(work_order)
+
+    def update_discount(
+        self,
+        work_order_id: int,
+        data: DiscountUpdate,
+        current_user: Usuario,
+    ) -> OrdenTrabajo:
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+
+        if is_ecoser(work_order.cliente):
+            raise BadRequestException(
+                "Las OT internas de Ecoser no utilizan descuentos ni valores comerciales."
+            )
+
+        work_order.descuento = round(data.descuento, 2)
+        self._recalculate(work_order)
+
+        self._history(
+            work_order,
+            current_user,
+            action="DESCUENTO_ACTUALIZADO",
+            comment=f"Descuento: {work_order.descuento:.2f}",
+        )
+
+        self.db.commit()
+        return self.repository.refresh(work_order)
+
+
+    def execution_summary(self, work_order_id: int):
+        self.get(work_order_id)
+        sessions = self.repository.list_execution_sessions(work_order_id)
+        now = datetime.utcnow()
+
+        def serialize(item):
+            total = int(item.segundos_acumulados or 0)
+            if item.estado == "EN_CURSO" and item.iniciado_en:
+                total += max(int((now - item.iniciado_en).total_seconds()), 0)
+            return {
+                "id": item.id,
+                "estado": item.estado,
+                "iniciado_en": item.iniciado_en,
+                "pausado_en": item.pausado_en,
+                "finalizado_en": item.finalizado_en,
+                "segundos_acumulados": int(item.segundos_acumulados or 0),
+                "segundos_totales": total,
+                "comentario": item.comentario,
+                "mecanico": item.mecanico,
+                "iniciado_por": item.iniciado_por,
+            }
+
+        serialized = [serialize(item) for item in sessions]
+        active = next((item for item in serialized if item["estado"] in {"EN_CURSO", "PAUSADA"}), None)
+        return {
+            "active": active,
+            "sessions": serialized,
+            "total_seconds": sum(item["segundos_totales"] for item in serialized),
+        }
+
+    def start_execution(self, work_order_id: int, data: ExecutionComment, current_user: Usuario):
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+        if work_order.estado != WorkOrderStatus.IN_REPAIR.value:
+            raise BadRequestException(
+                "La OT debe estar en 'En reparación' para iniciar el trabajo.",
+                details={
+                    "code": "WORK_ORDER_NOT_READY_FOR_EXECUTION",
+                    "current_status": work_order.estado,
+                    "required_status": WorkOrderStatus.IN_REPAIR.value,
+                },
+            )
+        if (
+            not is_ecoser(work_order.cliente)
+            and work_order.presupuesto_estado != QuoteStatus.APPROVED.value
+        ):
+            raise BadRequestException(
+                "La OT requiere una cotización aprobada antes de iniciar el trabajo.",
+                details={
+                    "code": "APPROVED_QUOTE_REQUIRED",
+                    "quote_status": work_order.presupuesto_estado,
+                },
+            )
+        if work_order.mecanico_id is None:
+            raise BadRequestException("Debes asignar un mecánico antes de iniciar el trabajo.")
+        if self.repository.get_active_execution(work_order_id) is not None:
+            raise BadRequestException("La OT ya posee una ejecución activa o pausada.")
+
+        other_active = self.db.query(EjecucionOT).filter(
+            EjecucionOT.mecanico_id == work_order.mecanico_id,
+            EjecucionOT.estado == "EN_CURSO",
+            EjecucionOT.orden_id != work_order.id,
+        ).first()
+        if other_active is not None:
+            raise BadRequestException(
+                "El mecánico ya tiene otra OT en ejecución. Debes pausarla y crear una nueva recepción para aprobación del jefe de taller.",
+                details={"code": "MECHANIC_HAS_ACTIVE_WORK", "active_work_order_id": other_active.orden_id},
+            )
+
+        execution = EjecucionOT(
+            orden_id=work_order.id,
+            mecanico_id=work_order.mecanico_id,
+            iniciado_por_id=current_user.id,
+            estado="EN_CURSO",
+            iniciado_en=datetime.utcnow(),
+            comentario=data.comentario,
+        )
+        self.repository.add_execution(execution)
+        self._history(work_order, current_user, action="TRABAJO_INICIADO", comment=data.comentario)
+        self.db.commit()
+        return self.execution_summary(work_order_id)
+
+    def pause_execution(self, work_order_id: int, data: ExecutionComment, current_user: Usuario):
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_mechanic_assignment(work_order)
+        execution = self.repository.get_active_execution(work_order_id)
+        if execution is None or execution.estado != "EN_CURSO":
+            raise BadRequestException("No existe una ejecución en curso para pausar.")
+        now = datetime.utcnow()
+        execution.segundos_acumulados = int(execution.segundos_acumulados or 0) + max(int((now - execution.iniciado_en).total_seconds()), 0)
+        execution.estado = "PAUSADA"
+        execution.pausado_en = now
+        if data.comentario:
+            execution.comentario = data.comentario
+        self._history(work_order, current_user, action="TRABAJO_PAUSADO", comment=data.comentario)
+        self.db.commit()
+        return self.execution_summary(work_order_id)
+
+    def resume_execution(self, work_order_id: int, data: ExecutionComment, current_user: Usuario):
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_mechanic_assignment(work_order)
+        execution = self.repository.get_active_execution(work_order_id)
+        if execution is None or execution.estado != "PAUSADA":
+            raise BadRequestException("No existe una ejecución pausada para reanudar.")
+        execution.estado = "EN_CURSO"
+        execution.iniciado_en = datetime.utcnow()
+        execution.pausado_en = None
+        if data.comentario:
+            execution.comentario = data.comentario
+        self._history(work_order, current_user, action="TRABAJO_REANUDADO", comment=data.comentario)
+        self.db.commit()
+        return self.execution_summary(work_order_id)
+
+    def finish_execution(self, work_order_id: int, data: ExecutionComment, current_user: Usuario):
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_mechanic_assignment(work_order)
+        execution = self.repository.get_active_execution(work_order_id)
+        if execution is None:
+            raise BadRequestException("No existe una ejecución activa para finalizar.")
+        if is_ecoser(work_order.cliente):
+            if not (work_order.diagnostico or "").strip():
+                raise BadRequestException("Registra el diagnóstico antes de enviar el trabajo al Supervisor.")
+            if not (work_order.mano_obra or work_order.repuestos):
+                raise BadRequestException("Registra el trabajo realizado o los materiales utilizados.")
+        now = datetime.utcnow()
+        if execution.estado == "EN_CURSO":
+            execution.segundos_acumulados = int(execution.segundos_acumulados or 0) + max(int((now - execution.iniciado_en).total_seconds()), 0)
+        execution.estado = "FINALIZADA"
+        execution.finalizado_en = now
+        execution.pausado_en = None
+        if data.comentario:
+            execution.comentario = data.comentario
+        self._history(work_order, current_user, action="TRABAJO_FINALIZADO", comment=data.comentario)
+        if is_ecoser(work_order.cliente):
+            previous_status = work_order.estado
+            work_order.estado = WorkOrderStatus.QUALITY_CONTROL.value
+            self._history(
+                work_order,
+                current_user,
+                action="ENVIADO_A_SUPERVISOR",
+                previous_status=previous_status,
+                new_status=work_order.estado,
+                comment=data.comentario or "Trabajo técnico enviado a revisión.",
+            )
+        self.db.commit()
+        return self.execution_summary(work_order_id)
+
+    def add_technical_log(self, work_order_id: int, data: TechnicalLogCreate, current_user: Usuario):
+        self.current_user = current_user
+        work_order = self.get(work_order_id)
+        self._ensure_editable(work_order)
+        self._history(work_order, current_user, action="BITACORA_TECNICA", comment=data.comentario)
+        self.db.commit()
+        return self.repository.refresh(work_order)
+
+    def _transition_requirements(
+        self,
+        work_order: OrdenTrabajo,
+        target_status: str,
+    ):
+        missing = []
+
+        if target_status in {
+            WorkOrderStatus.DIAGNOSIS.value,
+            WorkOrderStatus.IN_REPAIR.value,
+            WorkOrderStatus.QUALITY_CONTROL.value,
+        } and work_order.mecanico_id is None:
+            missing.append("Asignar un mecánico responsable.")
+
+        if target_status in {
+            WorkOrderStatus.QUOTATION.value,
+            WorkOrderStatus.WAITING_APPROVAL.value,
+            WorkOrderStatus.IN_REPAIR.value,
+            WorkOrderStatus.QUALITY_CONTROL.value,
+            WorkOrderStatus.COMPLETED.value,
+        } and not (work_order.diagnostico or "").strip():
+            missing.append("Registrar el diagnóstico técnico.")
+
+        if target_status == WorkOrderStatus.QUALITY_CONTROL.value:
+            has_work = bool(work_order.mano_obra) or bool(work_order.repuestos)
+            if not has_work:
+                missing.append(
+                    "Registrar al menos una mano de obra o un repuesto."
+                )
+            sessions = self.repository.list_execution_sessions(work_order.id)
+            if any(item.estado in {"EN_CURSO", "PAUSADA"} for item in sessions):
+                missing.append("Finalizar la ejecución activa antes del control de calidad.")
+            if not any(item.estado == "FINALIZADA" for item in sessions):
+                missing.append("Registrar y finalizar al menos una ejecución de trabajo.")
+
+        if target_status == WorkOrderStatus.COMPLETED.value:
+            if work_order.estado != WorkOrderStatus.QUALITY_CONTROL.value:
+                missing.append("La OT debe pasar por Control de calidad.")
+
+        return missing
+
+    def _ensure_editable(self, work_order: OrdenTrabajo) -> None:
+        self._ensure_mechanic_assignment(work_order)
+        if work_order.estado in TERMINAL_STATUSES or (
+            is_ecoser(work_order.cliente)
+            and work_order.estado == WorkOrderStatus.COMPLETED.value
+        ):
+            raise BadRequestException(
+                f"La OT en estado '{work_order.estado}' es de solo lectura."
+            )
+
+    def _is_mechanic(self) -> bool:
+        return getattr(getattr(self.current_user, "role", None), "code", None) == "TECNICO"
+
+    def _ensure_mechanic_assignment(self, work_order: OrdenTrabajo) -> None:
+        if self._is_mechanic() and work_order.mecanico_id != self.current_user.id:
+            raise BadRequestException("Debes tomar esta recepción antes de gestionarla.")
+
+    def _recalculate(self, work_order: OrdenTrabajo) -> None:
+        if is_ecoser(work_order.cliente):
+            work_order.subtotal = 0
+            work_order.descuento = 0
+            work_order.iva = 0
+            work_order.total = 0
+            return
+
+        labor_total = sum(float(item.subtotal or 0) for item in work_order.mano_obra)
+        parts_total = sum(float(item.total or 0) for item in work_order.repuestos)
+        subtotal = round(labor_total + parts_total, 2)
+        discount = min(max(float(work_order.descuento or 0), 0), subtotal)
+        taxable = round(subtotal - discount, 2)
+        tax = round(taxable * self.TAX_RATE, 2)
+
+        work_order.subtotal = subtotal
+        work_order.descuento = discount
+        work_order.iva = tax
+        work_order.total = round(taxable + tax, 2)
+
+    def _history(
+        self,
+        work_order: OrdenTrabajo,
+        current_user: Usuario,
+        *,
+        action: str,
+        previous_status: str | None = None,
+        new_status: str | None = None,
+        comment: str | None = None,
+    ) -> None:
+        self.repository.add_history(
+            HistorialOT(
+                orden_id=work_order.id,
+                usuario_id=current_user.id,
+                accion=action,
+                estado_anterior=previous_status,
+                estado_nuevo=new_status,
+                comentario=comment,
+            )
+        )
+
+    @staticmethod
+    def _mechanic_comment(
+        previous_mechanic: Usuario | None,
+        mechanic: Usuario | None,
+    ) -> str:
+        if mechanic is None:
+            previous_name = (
+                previous_mechanic.nombre
+                if previous_mechanic is not None
+                else "sin asignación previa"
+            )
+            return f"Se removió la asignación de {previous_name}."
+
+        if previous_mechanic is None:
+            return f"OT asignada a {mechanic.nombre}."
+
+        return (
+            f"Mecánico reasignado de "
+            f"{previous_mechanic.nombre} a {mechanic.nombre}."
+        )

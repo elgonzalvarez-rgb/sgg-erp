@@ -1,0 +1,19 @@
+{
+  "files": [
+    "backend/app/core/collections.py",
+    "backend/app/core/repository.py",
+    "frontend-react/src/components/common/EmptyState.jsx",
+    "frontend-react/src/components/common/LoadingPanel.jsx",
+    "frontend-react/src/components/common/PageHeader.jsx",
+    "frontend-react/src/components/common/StatusChip.jsx",
+    "frontend-react/src/components/compras/accounting/AccountsTable.jsx",
+    "frontend-react/src/components/compras/accounting/EntriesTable.jsx",
+    "frontend-react/src/components/compras/accounting/TrialBalanceTable.jsx",
+    "frontend-react/src/hooks/useAsyncAction.js",
+    "frontend-react/src/hooks/useNotice.js",
+    "frontend-react/src/pages/compras/ContabilidadGeneralPage.jsx",
+    "frontend-react/src/utils/apiErrors.js",
+    "frontend-react/src/utils/collections.js",
+    "frontend-react/src/utils/formatters.js"
+  ]
+}

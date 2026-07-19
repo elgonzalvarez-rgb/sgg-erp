@@ -1,0 +1,4 @@
+﻿SGG 27.9.2 - Flujo integral de recepcion
+Instalado: 2026-07-18 11:46:59
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_2_20260718_114630
+Sin migraciones de base de datos

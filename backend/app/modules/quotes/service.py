@@ -16,6 +16,7 @@ from app.modules.quotes.constants import QuoteItemType, QuoteStatus
 from app.modules.quotes.repository import QuoteRepository
 from app.modules.quotes.schemas import QuoteCreate, QuoteReject, QuoteUpdate
 from app.pdf.cotizacion_pdf import generar_pdf_cotizacion
+from app.core.client_policies import is_ecoser
 
 
 class QuoteService:
@@ -27,6 +28,32 @@ class QuoteService:
 
     def list(self, **filters):
         return self.repository.list(**filters)
+
+    def summary(self) -> dict:
+        quotes = self.repository.list()
+        counters = {status.value: 0 for status in QuoteStatus}
+        totals = {status.value: 0.0 for status in QuoteStatus}
+
+        for quote in quotes:
+            status = str(quote.estado)
+            counters[status] = counters.get(status, 0) + 1
+            totals[status] = totals.get(status, 0.0) + float(quote.total or 0)
+
+        sent = counters.get(QuoteStatus.SENT.value, 0)
+        approved = counters.get(QuoteStatus.APPROVED.value, 0)
+        decided = approved + counters.get(QuoteStatus.REJECTED.value, 0)
+
+        return {
+            "cantidad_total": len(quotes),
+            "cantidad_borrador": counters.get(QuoteStatus.DRAFT.value, 0),
+            "cantidad_enviada": sent,
+            "cantidad_aprobada": approved,
+            "cantidad_rechazada": counters.get(QuoteStatus.REJECTED.value, 0),
+            "monto_total": round(sum(float(q.total or 0) for q in quotes), 2),
+            "monto_pendiente": round(totals.get(QuoteStatus.SENT.value, 0.0), 2),
+            "monto_aprobado": round(totals.get(QuoteStatus.APPROVED.value, 0.0), 2),
+            "conversion": round((approved / decided * 100) if decided else 0, 1),
+        }
 
     def get(self, quote_id: int) -> Cotizacion:
         quote = self.repository.get(quote_id)
@@ -48,9 +75,16 @@ class QuoteService:
         ]
 
     def create(self, data: QuoteCreate, current_user: Usuario) -> Cotizacion:
+        if getattr(getattr(current_user, "role", None), "code", None) == "MECHANIC":
+            raise BadRequestException("El rol Mecánico no puede crear ni gestionar cotizaciones.")
         order = self.repository.get_order(data.orden_id)
         if order is None:
             raise NotFoundException("Orden de trabajo", data.orden_id)
+
+        if is_ecoser(order.cliente):
+            raise BadRequestException(
+                "Ecoser utiliza mantenimiento de activos propios; esta OT técnica no admite cotización ni cobro."
+            )
 
         if not (order.diagnostico or "").strip():
             raise BadRequestException(
@@ -211,6 +245,12 @@ class QuoteService:
         quote.estado = QuoteStatus.APPROVED.value
         quote.aprobada_en = datetime.utcnow()
         quote.orden.estado = "En reparación"
+        quote.orden.subtotal = float(quote.subtotal or 0)
+        quote.orden.descuento = float(quote.descuento or 0)
+        quote.orden.iva = float(quote.iva or 0)
+        quote.orden.total = float(quote.total or 0)
+        quote.orden.financiera_estado = "PENDIENTE"
+        quote.orden.monto_pagado = 0
 
         self._history(
             quote.orden_id,

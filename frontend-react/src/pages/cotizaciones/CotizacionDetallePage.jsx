@@ -219,9 +219,8 @@ export default function CotizacionDetallePage() {
 
       <Stack
         direction={{ xs: "column", md: "row" }}
-        justifyContent="space-between"
         gap={2}
-        sx={{ mb: 3 }}
+        sx={{ justifyContent: "space-between",  mb: 3 }}
       >
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 700 }}>
@@ -232,7 +231,7 @@ export default function CotizacionDetallePage() {
           </Typography>
         </Box>
 
-        <Stack direction="row" gap={1} flexWrap="wrap">
+        <Stack direction="row" gap={1} sx={{ flexWrap: "wrap", }}>
           <Chip
             label={quote.estado}
             color={quote.estado === "APROBADA" ? "success" : "default"}
@@ -313,9 +312,7 @@ export default function CotizacionDetallePage() {
             <CardContent>
               <Stack
                 direction="row"
-                justifyContent="space-between"
-                alignItems="center"
-              >
+               sx={{ justifyContent: "space-between", alignItems: "center", }}>
                 <Typography variant="h6">Ítems</Typography>
 
                 <Button
@@ -335,8 +332,7 @@ export default function CotizacionDetallePage() {
                     key={`${item.id || "new"}-${index}`}
                     direction={{ xs: "column", md: "row" }}
                     gap={1}
-                    alignItems={{ md: "center" }}
-                  >
+                   sx={{ alignItems: { md: "center" }, }}>
                     <TextField
                       disabled={!editable}
                       label="Descripción"
@@ -449,7 +445,7 @@ export default function CotizacionDetallePage() {
               <Divider sx={{ my: 2 }} />
 
               <Stack sx={{ gap: 1.5 }}>
-                <Stack direction="row" justifyContent="space-between">
+                <Stack direction="row" sx={{ justifyContent: "space-between", }}>
                   <Typography>Subtotal</Typography>
                   <Typography>{money(quote.subtotal)}</Typography>
                 </Stack>
@@ -464,14 +460,14 @@ export default function CotizacionDetallePage() {
                   }
                 />
 
-                <Stack direction="row" justifyContent="space-between">
+                <Stack direction="row" sx={{ justifyContent: "space-between", }}>
                   <Typography>IVA</Typography>
                   <Typography>{money(quote.iva)}</Typography>
                 </Stack>
 
                 <Divider />
 
-                <Stack direction="row" justifyContent="space-between">
+                <Stack direction="row" sx={{ justifyContent: "space-between", }}>
                   <Typography variant="h6">Total</Typography>
                   <Typography variant="h6">
                     {money(quote.total)}
@@ -483,7 +479,7 @@ export default function CotizacionDetallePage() {
 
           <Card>
             <CardContent>
-              <Stack direction="row" gap={1} alignItems="center">
+              <Stack direction="row" gap={1} sx={{ alignItems: "center", }}>
                 <HistoryIcon color="primary" />
                 <Typography variant="h6">Historial comercial</Typography>
               </Stack>

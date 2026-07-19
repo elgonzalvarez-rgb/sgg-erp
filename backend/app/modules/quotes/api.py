@@ -31,6 +31,14 @@ def list_quotes(
     )
 
 
+@router.get("/summary")
+def get_quotes_summary(
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(require_permissions("work_orders.view")),
+):
+    return QuoteService(db).summary()
+
+
 @router.get("/{quote_id}", response_model=QuoteRead)
 def get_quote(
     quote_id: int,

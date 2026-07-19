@@ -8,6 +8,7 @@ from app.modules.work_orders.constants import WorkOrderStatus
 class PartySummary(BaseModel):
     id: int
     nombre: str
+    rut: str | None = None
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -74,6 +75,9 @@ class WorkOrderListItem(BaseModel):
     cliente: PartySummary
     vehiculo: VehicleSummary
     mecanico: UserSummary | None
+    presupuesto_estado: str | None = None
+    modalidad_operacion: str = "SERVICIO_COMERCIAL"
+    recepcion_id: int | None = None
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -155,6 +159,8 @@ class LaborCreate(BaseModel):
 
 
 class PartCreate(BaseModel):
+    repuesto_id: int | None = Field(default=None, gt=0)
+    reservation_id: int | None = Field(default=None, gt=0)
     descripcion: str = Field(min_length=2, max_length=500)
     cantidad: float = Field(gt=0, le=100000)
     precio: float = Field(ge=0, le=1000000000)
@@ -177,3 +183,103 @@ class WorkOrderTransitionRead(BaseModel):
     editable: bool
     comment_required_statuses: list[str] = Field(default_factory=list)
     requirements: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class ExecutionComment(BaseModel):
+    comentario: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("comentario")
+    @classmethod
+    def normalize_execution_comment(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
+
+
+class TechnicalLogCreate(BaseModel):
+    comentario: str = Field(min_length=3, max_length=1000)
+
+    @field_validator("comentario")
+    @classmethod
+    def normalize_technical_log(cls, value: str) -> str:
+        return value.strip()
+
+
+class ExecutionSessionRead(BaseModel):
+    id: int
+    estado: str
+    iniciado_en: datetime
+    pausado_en: datetime | None
+    finalizado_en: datetime | None
+    segundos_acumulados: int
+    segundos_totales: int
+    comentario: str | None
+    mecanico: UserSummary
+    iniciado_por: UserSummary
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ExecutionSummaryRead(BaseModel):
+    active: ExecutionSessionRead | None
+    sessions: list[ExecutionSessionRead] = Field(default_factory=list)
+    total_seconds: int = 0
+
+
+class TechnicalClosureUpdate(BaseModel):
+    checklist: dict[str, bool] = Field(default_factory=dict)
+    resultado: str = Field(min_length=3, max_length=60)
+    trabajo_realizado: str = Field(min_length=3, max_length=4000)
+    recomendaciones: str | None = Field(default=None, max_length=4000)
+    pendientes: str | None = Field(default=None, max_length=4000)
+    recibido_por: str | None = Field(default=None, max_length=200)
+
+
+class TechnicalClosureReview(BaseModel):
+    comentario: str | None = Field(default=None, max_length=2000)
+
+
+class TechnicalClosureReopen(BaseModel):
+    motivo: str = Field(min_length=8, max_length=2000)
+
+
+class TechnicalClosureRead(BaseModel):
+    checklist: dict[str, bool] = Field(default_factory=dict)
+    resultado: str | None = None
+    trabajo_realizado: str | None = None
+    recomendaciones: str | None = None
+    pendientes: str | None = None
+    recibido_por: str | None = None
+    estado: str = "BORRADOR"
+    enviado_en: datetime | None = None
+    revisado_en: datetime | None = None
+    comentario_supervisor: str | None = None
+    fotos_finales: int = 0
+    bloqueado: bool = False
+
+
+class FinancialClosureUpdate(BaseModel):
+    monto_pagado: float = Field(ge=0, le=100000000000)
+    forma_pago: str = Field(min_length=2, max_length=60)
+    documento_pago: str | None = Field(default=None, max_length=120)
+    observaciones: str | None = Field(default=None, max_length=2000)
+
+
+class FinancialClosureReview(BaseModel):
+    motivo: str = Field(min_length=8, max_length=2000)
+
+
+class FinancialClosureRead(BaseModel):
+    estado: str = "PENDIENTE"
+    subtotal: float = 0
+    descuento: float = 0
+    iva: float = 0
+    total: float = 0
+    monto_pagado: float = 0
+    saldo: float = 0
+    forma_pago: str | None = None
+    documento_pago: str | None = None
+    observaciones: str | None = None
+    cerrada_en: datetime | None = None
+    cerrada_por: UserSummary | None = None
+    bloqueado: bool = False

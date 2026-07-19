@@ -1,0 +1,18 @@
+{
+  "files": [
+    "backend/app/modules/purchasing/api.py",
+    "backend/app/modules/purchasing/models.py",
+    "backend/app/modules/purchasing/schemas.py",
+    "backend/app/modules/purchasing/service.py",
+    "backend/migrations/versions/20260715_0019_bank_reconciliation.py",
+    "frontend-react/src/components/compras/bankReconciliation/BankSummaryCards.jsx",
+    "frontend-react/src/components/compras/bankReconciliation/BankTransactionDialog.jsx",
+    "frontend-react/src/components/compras/bankReconciliation/BankTransactionTable.jsx",
+    "frontend-react/src/components/compras/bankReconciliation/CandidateDialog.jsx",
+    "frontend-react/src/components/compras/bankReconciliation/utils.js",
+    "frontend-react/src/components/layouts/Sidebar.jsx",
+    "frontend-react/src/pages/compras/ConciliacionBancariaPage.jsx",
+    "frontend-react/src/router/AppRouter.jsx",
+    "frontend-react/src/services/purchasingApi.js"
+  ]
+}

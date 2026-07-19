@@ -1,0 +1,4 @@
+﻿SGG 27.9.5.5 - Propietario y ubicacion en listado de activos
+Instalado: 2026-07-18 13:34:43
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_5_5_20260718_133414
+Migracion segura: vehiculos.anio admite valor vacio

@@ -1,0 +1,91 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.database.database import get_db
+
+from .schemas import (
+    CommercialSummary,
+    CustomerPortalSnapshot,
+    NotificationPreviewRequest,
+    NotificationPreviewResponse,
+    ProfitabilityCostsUpdate,
+    ProfitabilityOrderRead,
+    ProfitabilitySummary,
+    PortalAccessCreate,
+    PortalAccessRead,
+)
+from .service import CommercialExperienceService
+from app.models.usuario import Usuario
+from app.modules.security.dependencies import require_permissions
+from app.core.security import crear_token, decodificar_token
+
+router = APIRouter(
+    prefix="/commercial-experience",
+    tags=["Commercial Experience"],
+)
+
+
+@router.get("/summary", response_model=CommercialSummary)
+def commercial_summary(db: Session = Depends(get_db), _: Usuario = Depends(require_permissions("clients.view"))):
+    return CommercialExperienceService(db).summary()
+
+
+@router.get("/customers/{cliente_id}/portal", response_model=CustomerPortalSnapshot)
+def customer_portal(cliente_id: int, db: Session = Depends(get_db), _: Usuario = Depends(require_permissions("clients.view"))):
+    result = CommercialExperienceService(db).customer_snapshot(cliente_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    return result
+
+
+@router.post("/notifications/preview", response_model=NotificationPreviewResponse)
+def notification_preview(payload: NotificationPreviewRequest, db: Session = Depends(get_db), _: Usuario = Depends(require_permissions("clients.view"))):
+    result = CommercialExperienceService(db).notification_preview(
+        cliente_id=payload.cliente_id,
+        evento=payload.evento,
+        referencia_id=payload.referencia_id,
+        tipo=payload.tipo,
+    )
+    if result is None:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    return result
+
+
+@router.get("/profitability", response_model=ProfitabilitySummary)
+def profitability(db: Session = Depends(get_db), _: Usuario = Depends(require_permissions("finance.view"))):
+    return CommercialExperienceService(db).profitability()
+
+
+@router.put("/profitability/work-orders/{work_order_id}", response_model=ProfitabilityOrderRead)
+def update_profitability(work_order_id: int, payload: ProfitabilityCostsUpdate, db: Session = Depends(get_db), user: Usuario = Depends(require_permissions("finance.manage"))):
+    try:
+        return CommercialExperienceService(db).update_profitability_costs(work_order_id, payload.costo_mano_obra_real, payload.otros_costos_reales, user.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/portal/access", response_model=PortalAccessRead)
+def create_portal_access(payload: PortalAccessCreate, db: Session = Depends(get_db), _: Usuario = Depends(require_permissions("clients.view"))):
+    customer = CommercialExperienceService(db).customer_snapshot(payload.cliente_id)
+    if customer is None:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    token = crear_token(
+        {"sub": f"portal:{payload.cliente_id}", "cliente_id": payload.cliente_id},
+        expires_minutes=payload.vigencia_horas * 60,
+        token_type="customer_portal",
+    )
+    return {"cliente_id": payload.cliente_id, "token": token, "vigencia_horas": payload.vigencia_horas, "path": f"/portal-cliente?token={token}"}
+
+
+@router.get("/portal/public/{token}", response_model=CustomerPortalSnapshot)
+def public_customer_portal(token: str, db: Session = Depends(get_db)):
+    try:
+        payload = decodificar_token(token)
+        if payload.get("type") != "customer_portal" or not payload.get("cliente_id"):
+            raise ValueError("Token de portal inválido")
+        customer = CommercialExperienceService(db).customer_snapshot(int(payload["cliente_id"]))
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=401, detail="El acceso al portal es inválido o expiró")
+    if customer is None:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    return customer

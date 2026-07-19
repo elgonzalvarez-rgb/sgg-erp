@@ -1,0 +1,15 @@
+{
+  "release": "6.3.14.2",
+  "clientes_total": 1,
+  "clientes_sin_rut": 1,
+  "clientes_sin_nombre": 0,
+  "clientes_serializados": 1,
+  "openapi_cliente_path": "/clientes/",
+  "openapi_get_present": true,
+  "cors_origin_required": "http://localhost:5173",
+  "cors_origin_configured": true,
+  "allowed_origins": [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173"
+  ]
+}

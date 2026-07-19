@@ -1,0 +1,28 @@
+:root { color-scheme: light dark; }
+html, body, #root { min-height: 100%; }
+body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transparent; }
+.sgg-mobile-bottom-nav { display: none; }
+.sgg-offline-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1600;
+  border-radius: 0 !important;
+  justify-content: center;
+}
+@media (max-width: 899.95px) {
+  .sgg-mobile-bottom-nav {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1300;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #sgg-main-content { padding-bottom: calc(88px + env(safe-area-inset-bottom)) !important; }
+  button, [role="button"], a { min-height: 44px; }
+}
+@media (display-mode: standalone) {
+  body { user-select: none; }
+  input, textarea, [contenteditable="true"] { user-select: text; }
+}

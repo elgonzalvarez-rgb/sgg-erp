@@ -1,0 +1,22 @@
+{
+  "release": "7.4.4B",
+  "root": "C:\\Users\\elgon\\Desktop\\SGG",
+  "backup": "C:\\Users\\elgon\\Desktop\\SGG\\backups\\release_7.4.4B_20260716_210420",
+  "files": [
+    {
+      "path": "frontend-react/src/services/activityApi.js",
+      "previous": false,
+      "sha256": "8cecdf938c2062b90c6fc1033f852200e816c297d7cd629078cec513e3e1ed5d"
+    },
+    {
+      "path": "frontend-react/src/ux/OperationalActivityTimeline.jsx",
+      "previous": false,
+      "sha256": "6553010d724ef4ba05ba22d1c4b91513c88da693a94a4071e846d581fc5edda1"
+    },
+    {
+      "path": "frontend-react/src/pages/Dashboard/Dashboard.jsx",
+      "previous": true,
+      "sha256": "cc1ffe5ff41e09ca11b8707e7229242217f90157523222b9706a702b0ef7db0d"
+    }
+  ]
+}

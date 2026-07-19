@@ -1,0 +1,16 @@
+{
+  "files": [
+    "frontend-react/src/components/layouts/MainLayout.jsx",
+    "frontend-react/src/components/layouts/Navbar.jsx",
+    "frontend-react/src/main.jsx",
+    "frontend-react/src/pages/Dashboard/Dashboard.jsx",
+    "frontend-react/src/styles/experience.css",
+    "frontend-react/src/ux/ActivityTimeline.jsx",
+    "frontend-react/src/ux/CommandPalette.jsx",
+    "frontend-react/src/ux/FavoriteModuleCard.jsx",
+    "frontend-react/src/ux/FavoritesDialog.jsx",
+    "frontend-react/src/ux/RouteExperienceTracker.jsx",
+    "frontend-react/src/ux/UXContext.jsx",
+    "frontend-react/src/ux/moduleCatalog.js"
+  ]
+}

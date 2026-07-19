@@ -1,0 +1,38 @@
+[
+  {
+    "path": "tools/sgg_health/health_check.py",
+    "existed": false
+  },
+  {
+    "path": "tools/sgg_health/verify_backend.py",
+    "existed": false
+  },
+  {
+    "path": "tools/sgg_health/verify_database.py",
+    "existed": false
+  },
+  {
+    "path": "tools/sgg_health/verify_frontend.py",
+    "existed": false
+  },
+  {
+    "path": "tools/sgg_health/verify_integrity.py",
+    "existed": false
+  },
+  {
+    "path": "tools/sgg_health/verify.py",
+    "existed": false
+  },
+  {
+    "path": "VERIFICAR_SGG.bat",
+    "existed": false
+  },
+  {
+    "path": "HEALTH_CHECK_SGG.bat",
+    "existed": false
+  },
+  {
+    "path": "tools/sgg_health/common.py",
+    "existed": false
+  }
+]

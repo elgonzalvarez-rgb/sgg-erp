@@ -1,0 +1,4 @@
+﻿SGG 28.1 Experiencia Pro y trazabilidad
+Instalado: 2026-07-18 18:15:55
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_9_20260718_181516
+Migracion segura: vehiculos.anio admite valor vacio

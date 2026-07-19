@@ -1,0 +1,4 @@
+﻿SGG 27.9.8 - Roles y flujo tecnico simplificado Ecoser
+Instalado: 2026-07-18 16:45:25
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_8_20260718_164451
+Migracion segura: vehiculos.anio admite valor vacio

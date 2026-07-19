@@ -16,6 +16,7 @@ class ReceptionRepository:
         return (
             selectinload(Reception.checklist),
             selectinload(Reception.accesorios),
+            selectinload(Reception.fotos),
         )
 
     def next_reception_number(self) -> str:

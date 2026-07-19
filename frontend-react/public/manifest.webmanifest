@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "SGG ERP - Sistema de Gestión General de Mantenimiento",
+  "short_name": "SGG ERP",
+  "description": "Operación y mantenimiento del taller desde computadores y teléfonos.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1421",
+  "theme_color": "#0b5cab",
+  "lang": "es-CL",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "/icons/sgg-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/sgg-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Operación integral", "short_name": "Operación", "url": "/operacion-integral" },
+    { "name": "Órdenes de trabajo", "short_name": "OT", "url": "/ot" },
+    { "name": "Recepción", "short_name": "Recepción", "url": "/recepcion" }
+  ]
+}

@@ -1,0 +1,12 @@
+﻿SGG 28.8 Pro - KPIs y Mantenimiento Preventivo
+Instalado: 2026-07-18 21:04:18
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_28_8_20260718_210333
+Sesiones anteriores revocadas por seguridad
+Controles internos verificados: autenticacion, autorizacion e integridad
+Hotfix: componente Stack disponible en Vehiculos y Equipos
+Incluye 28.3: cotizacion y autorizacion antes de ejecutar
+Incluye 28.4: reserva, consumo, faltantes, compras y cierre financiero
+Incluye 28.5: costos reales, margen y rentabilidad por OT
+Incluye 28.6: portal cliente con acceso temporal firmado
+Incluye 28.7: reportes ejecutivos, KPIs y exportaciones
+Incluye 28.8: planes preventivos, alertas y visitas auditadas

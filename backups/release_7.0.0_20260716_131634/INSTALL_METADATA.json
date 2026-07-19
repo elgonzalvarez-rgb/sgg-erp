@@ -1,0 +1,9 @@
+{
+  "files": [
+    "frontend-react/src/components/common/PageHeader.jsx",
+    "frontend-react/src/components/layouts/MainLayout.jsx",
+    "frontend-react/src/index.css",
+    "frontend-react/src/pages/recepcion/RecepcionPage.jsx",
+    "frontend-react/src/theme/theme.js"
+  ]
+}

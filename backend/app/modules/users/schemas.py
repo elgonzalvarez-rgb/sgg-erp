@@ -8,15 +8,15 @@ from app.modules.security.schemas import RoleSummary
 class UserCreate(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
-    role_code: str = Field(default="MECHANIC", min_length=2, max_length=40)
+    password: str = Field(min_length=12, max_length=128)
+    role_code: str = Field(default="TECNICO", min_length=2, max_length=40)
     active: bool = True
 
 
 class UserUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=100)
     email: EmailStr | None = None
-    password: str | None = Field(default=None, min_length=8, max_length=128)
+    password: str | None = Field(default=None, min_length=12, max_length=128)
     role_code: str | None = Field(default=None, min_length=2, max_length=40)
     active: bool | None = None
 
@@ -26,7 +26,7 @@ class UserStatusUpdate(BaseModel):
 
 
 class UserPasswordReset(BaseModel):
-    new_password: str = Field(min_length=8, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
 
 
 class UserRead(BaseModel):

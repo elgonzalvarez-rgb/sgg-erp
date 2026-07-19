@@ -1,0 +1,41 @@
+import api from "./api";
+
+export async function obtenerResumenComercial() {
+  const { data } = await api.get("/commercial-experience/summary");
+  return data;
+}
+
+export async function obtenerPortalCliente(clienteId) {
+  const { data } = await api.get(
+    `/commercial-experience/customers/${clienteId}/portal`,
+  );
+  return data;
+}
+
+export async function previsualizarNotificacion(payload) {
+  const { data } = await api.post(
+    "/commercial-experience/notifications/preview",
+    payload,
+  );
+  return data;
+}
+
+export async function obtenerRentabilidad() {
+  const { data } = await api.get("/commercial-experience/profitability");
+  return data;
+}
+
+export async function actualizarCostosRentabilidad(workOrderId, payload) {
+  const { data } = await api.put(`/commercial-experience/profitability/work-orders/${workOrderId}`, payload);
+  return data;
+}
+
+export async function crearAccesoPortal(payload) {
+  const { data } = await api.post("/commercial-experience/portal/access", payload);
+  return data;
+}
+
+export async function abrirPortalPublico(token) {
+  const { data } = await api.get(`/commercial-experience/portal/public/${encodeURIComponent(token)}`);
+  return data;
+}

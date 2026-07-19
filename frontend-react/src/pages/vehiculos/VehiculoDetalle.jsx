@@ -29,7 +29,7 @@ Ficha del Vehículo
 
 <Grid container spacing={3}>
 
-<Grid item xs={6}>
+<Grid size={{ xs: 6, }}>
 
 <Typography>
 
@@ -39,7 +39,7 @@ Patente
 
 </Grid>
 
-<Grid item xs={6}>
+<Grid size={{ xs: 6, }}>
 
 <Typography>
 
@@ -49,7 +49,7 @@ Marca
 
 </Grid>
 
-<Grid item xs={6}>
+<Grid size={{ xs: 6, }}>
 
 <Typography>
 
@@ -59,7 +59,7 @@ Modelo
 
 </Grid>
 
-<Grid item xs={6}>
+<Grid size={{ xs: 6, }}>
 
 <Typography>
 
@@ -69,7 +69,7 @@ Kilometraje
 
 </Grid>
 
-<Grid item xs={12}>
+<Grid size={{ xs: 12, }}>
 
 <Typography>
 

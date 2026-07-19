@@ -1,0 +1,16 @@
+SGG SPRINT 30 - CONSOLIDADO
+
+Estado del proyecto:
+- Sprint 30 se considera INSTALADO como línea base para los siguientes sprints.
+- Los próximos sprints (31+) se entregarán únicamente como incrementales.
+- Formato oficial de entrega:
+  * instalar_aqui
+  * verificar_aqui
+  * rollback
+- No será necesario reinstalar Sprint 30 salvo reparación o consolidación.
+
+Base activa:
+Release 29.4
+   +
+Sprint 30
+= Línea base para Sprint 31.

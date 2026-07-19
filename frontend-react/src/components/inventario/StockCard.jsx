@@ -27,7 +27,7 @@ export default function StockCard({ stock }) {
 
                 <Grid container spacing={2}>
 
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6, }}>
 
                         <Typography variant="body2">
 
@@ -43,7 +43,7 @@ export default function StockCard({ stock }) {
 
                     </Grid>
 
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6, }}>
 
                         <Typography variant="body2">
 

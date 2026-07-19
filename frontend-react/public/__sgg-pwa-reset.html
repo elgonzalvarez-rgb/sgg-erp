@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SGG - Limpiar PWA</title></head>
+<body style="font-family:Arial,sans-serif;padding:32px;background:#0d1b2a;color:#fff">
+  <h1>SGG — Reparación PWA</h1>
+  <p id="status">Limpiando service workers y cachés…</p>
+  <script>
+    (async () => {
+      try {
+        if ('serviceWorker' in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map(r => r.unregister()));
+        }
+        if ('caches' in window) {
+          const names = await caches.keys();
+          await Promise.all(names.filter(n => n.startsWith('sgg-pwa-')).map(n => caches.delete(n)));
+        }
+        document.getElementById('status').textContent = 'Limpieza completada. Cierra esta pestaña y recarga SGG con Ctrl+F5.';
+      } catch (error) {
+        document.getElementById('status').textContent = 'No se pudo completar: ' + error.message;
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -50,11 +50,8 @@ Checklist de Recepción
 items.map(item=>(
 
 <Grid
-item
-xs={12}
-md={6}
 key={item}
->
+ size={{ xs: 12, md: 6, }}>
 
 <FormControlLabel
 

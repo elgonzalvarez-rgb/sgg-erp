@@ -41,12 +41,13 @@ import {
 } from "../api/usuariosApi";
 
 import { useAuth } from "../context/AuthContext";
+import TablePreferencesButton from "../components/common/TablePreferencesButton";
 
 const EMPTY_FORM = {
   name: "",
   email: "",
   password: "",
-  role_code: "MECHANIC",
+  role_code: "TECNICO",
   active: true,
 };
 
@@ -152,6 +153,8 @@ function formatDate(value) {
 }
 
 export default function Usuarios() {
+  const defaultColumns=[{id:"nombre",label:"Nombre",required:true},{id:"correo",label:"Correo"},{id:"rol",label:"Rol"},{id:"estado",label:"Estado"},{id:"ultimo",label:"Último acceso"},{id:"acciones",label:"Acciones",required:true}];
+  const [tableColumns,setTableColumns]=useState(defaultColumns);
   const { hasPermission } = useAuth();
 
   const [usuarios, setUsuarios] = useState([]);
@@ -265,8 +268,8 @@ export default function Usuarios() {
 
     setForm({
       ...EMPTY_FORM,
-      role_code: roles.some((role) => role?.code === "MECHANIC")
-        ? "MECHANIC"
+      role_code: roles.some((role) => role?.code === "TECNICO")
+        ? "TECNICO"
         : roles[0]?.code || "",
     });
 
@@ -283,7 +286,7 @@ export default function Usuarios() {
       role_code:
         user?.role?.code ||
         roles[0]?.code ||
-        "MECHANIC",
+        "TECNICO",
       active: user?.active !== false,
     });
 
@@ -322,10 +325,10 @@ export default function Usuarios() {
       return;
     }
 
-    if (!editing && form.password.length < 8) {
+    if (!editing && form.password.length < 12) {
       showNotice(
         "warning",
-        "La contraseña debe tener al menos 8 caracteres.",
+        "La contraseña debe tener al menos 12 caracteres.",
       );
       return;
     }
@@ -382,7 +385,7 @@ export default function Usuarios() {
     try {
       await cambiarEstadoUsuario(
         user.id,
-        !Boolean(user.active),
+        !user.active,
       );
 
       showNotice(
@@ -454,7 +457,17 @@ export default function Usuarios() {
     form.name.trim().length >= 2 &&
     form.email.trim().length > 0 &&
     form.role_code &&
-    (editing || form.password.length >= 8);
+    (editing || form.password.length >= 12);
+
+  const visibleColumns=tableColumns.filter(column=>column.visible!==false);
+  function renderUserCell(id,user){
+    if(id==="nombre") return safeText(user?.name,"Usuario sin nombre");
+    if(id==="correo") return safeText(user?.email,"Sin correo");
+    if(id==="rol") return <Chip label={safeText(user?.role?.name,"Sin rol")} size="small" variant={user?.role?"filled":"outlined"}/>;
+    if(id==="estado") return <Stack direction="row" alignItems="center" gap={1}><Switch checked={Boolean(user?.active)} disabled={!canDeactivate} onChange={()=>toggleStatus(user)}/><Typography variant="body2">{user?.active?"Activo":"Inactivo"}</Typography></Stack>;
+    if(id==="ultimo") return formatDate(user?.last_login);
+    return <>{canUpdate&&<Button size="small" startIcon={<EditIcon/>} onClick={()=>openEdit(user)}>Editar</Button>}{canUpdate&&<Button size="small" startIcon={<LockResetIcon/>} onClick={()=>openPasswordReset(user)}>Clave</Button>}</>;
+  }
 
   return (
     <Box>
@@ -483,7 +496,7 @@ export default function Usuarios() {
           </Typography>
         </Box>
 
-        {canCreate && (
+        <Stack direction={{xs:"column",sm:"row"}} gap={1}><TablePreferencesButton storageKey="sgg_table_usuarios_v1" columns={defaultColumns} onChange={setTableColumns}/>{canCreate && (
           <Button
             variant="contained"
             startIcon={<AddIcon />}
@@ -491,7 +504,7 @@ export default function Usuarios() {
           >
             Nuevo usuario
           </Button>
-        )}
+        )}</Stack>
       </Stack>
 
       <Paper sx={{ p: 2, mb: 2 }}>
@@ -562,21 +575,14 @@ export default function Usuarios() {
         <Table>
           <TableHead>
             <TableRow>
-              <TableCell>Nombre</TableCell>
-              <TableCell>Correo</TableCell>
-              <TableCell>Rol</TableCell>
-              <TableCell>Estado</TableCell>
-              <TableCell>Último acceso</TableCell>
-              <TableCell align="right">
-                Acciones
-              </TableCell>
+              {visibleColumns.map(column=><TableCell key={column.id} align={column.id==="acciones"?"right":"left"}>{column.label}</TableCell>)}
             </TableRow>
           </TableHead>
 
           <TableBody>
             {loading && (
               <TableRow>
-                <TableCell colSpan={6}>
+                <TableCell colSpan={visibleColumns.length}>
                   <Stack
                     sx={{
                       minHeight: 140,
@@ -597,7 +603,7 @@ export default function Usuarios() {
 
             {!loading && usuarios.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6}>
+                <TableCell colSpan={visibleColumns.length}>
                   <Alert severity="info">
                     No hay usuarios para los filtros
                     seleccionados.
@@ -609,7 +615,8 @@ export default function Usuarios() {
             {!loading &&
               usuarios.map((user) => (
                 <TableRow key={user.id} hover>
-                  <TableCell>
+                  {visibleColumns.map(column=><TableCell key={column.id} align={column.id==="acciones"?"right":"left"}>{renderUserCell(column.id,user)}</TableCell>)}
+                  {/* <TableCell>
                     {safeText(
                       user?.name,
                       "Usuario sin nombre",
@@ -649,11 +656,13 @@ export default function Usuarios() {
                         onChange={() =>
                           toggleStatus(user)
                         }
-                        inputProps={{
-                          "aria-label": `Cambiar estado de ${safeText(
-                            user?.name,
-                            "usuario",
-                          )}`,
+                        slotProps={{
+                          input: {
+                            "aria-label": `Cambiar estado de ${safeText(
+                              user?.name,
+                              "usuario",
+                            )}`,
+                          },
                         }}
                       />
 
@@ -691,7 +700,7 @@ export default function Usuarios() {
                         Clave
                       </Button>
                     )}
-                  </TableCell>
+                  </TableCell> */}
                 </TableRow>
               ))}
           </TableBody>

@@ -1,0 +1,13 @@
+{
+  "files": [
+    "frontend-react/src/assets/sgg-logo.png",
+    "frontend-react/src/auth/PrivateRoute.jsx",
+    "frontend-react/src/components/common/AppErrorBoundary.jsx",
+    "frontend-react/src/components/common/SGGLoadingScreen.jsx",
+    "frontend-react/src/components/layouts/Navbar.jsx",
+    "frontend-react/src/main.jsx",
+    "frontend-react/src/pages/Dashboard/Dashboard.jsx",
+    "frontend-react/src/router/AppRouter.jsx",
+    "frontend-react/src/utils/displayValue.js"
+  ]
+}

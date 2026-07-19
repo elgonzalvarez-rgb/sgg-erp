@@ -1,124 +1,268 @@
 import {
-
-Table,
-TableHead,
-TableRow,
-TableCell,
-TableBody,
-Paper,
-IconButton
-
+  Alert,
+  Box,
+  Chip,
+  CircularProgress,
+  IconButton,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Tooltip,
+  Typography,
 } from "@mui/material";
-
-import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
-
+import EditIcon from "@mui/icons-material/Edit";
+import SwapVertIcon from "@mui/icons-material/SwapVert";
 import { useNavigate } from "react-router-dom";
 
-import { eliminarRepuesto } from "../../services/inventarioApi";
+import {
+  eliminarRepuesto,
+} from "../../services/inventarioApi";
+
+
+function money(value) {
+  return Number(value || 0).toLocaleString(
+    "es-CL",
+    {
+      style: "currency",
+      currency: "CLP",
+      maximumFractionDigits: 0,
+    },
+  );
+}
+
 
 export default function InventarioTable({
+  repuestos,
+  loading,
+  actualizar,
+  onMovement,
+}) {
+  const navigate = useNavigate();
 
-repuestos,
+  async function remove(id) {
+    if (
+      !window.confirm(
+        "¿Desactivar este repuesto?",
+      )
+    ) {
+      return;
+    }
 
-actualizar
+    await eliminarRepuesto(id);
+    await actualizar();
+  }
 
-}){
+  return (
+    <TableContainer
+      sx={{
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 2,
+        bgcolor: "background.paper",
+        overflowX: "auto",
+      }}
+    >
+      <Table sx={{ minWidth: 1020 }}>
+        <TableHead>
+          <TableRow>
+            <TableCell>
+              Código
+            </TableCell>
+            <TableCell>
+              Repuesto
+            </TableCell>
+            <TableCell>
+              Ubicación
+            </TableCell>
+            <TableCell align="right">
+              Stock
+            </TableCell>
+            <TableCell align="right">
+              Mínimo
+            </TableCell>
+            <TableCell align="right">
+              Precio
+            </TableCell>
+            <TableCell>
+              Estado
+            </TableCell>
+            <TableCell align="right">
+              Acciones
+            </TableCell>
+          </TableRow>
+        </TableHead>
 
-const navigate = useNavigate();
+        <TableBody>
+          {loading && (
+            <TableRow>
+              <TableCell colSpan={8}>
+                <Stack
+                  sx={{
+                    minHeight: 180,
+                    alignItems: "center",
+                    justifyContent:
+                      "center",
+                    gap: 1.25,
+                  }}
+                >
+                  <CircularProgress
+                    size={30}
+                  />
+                  <Typography
+                    color="text.secondary"
+                  >
+                    Cargando inventario...
+                  </Typography>
+                </Stack>
+              </TableCell>
+            </TableRow>
+          )}
 
-async function eliminar(id){
+          {!loading &&
+            repuestos.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={8}>
+                  <Box sx={{ py: 2 }}>
+                    <Alert severity="info">
+                      No existen repuestos para
+                      la búsqueda seleccionada.
+                    </Alert>
+                  </Box>
+                </TableCell>
+              </TableRow>
+            )}
 
-if(!window.confirm("¿Eliminar repuesto?")) return;
+          {!loading &&
+            repuestos.map((repuesto) => (
+              <TableRow
+                key={repuesto.id}
+                hover
+              >
+                <TableCell>
+                  <Typography
+                    sx={{
+                      fontWeight: 700,
+                    }}
+                  >
+                    {repuesto.codigo}
+                  </Typography>
+                </TableCell>
 
-await eliminarRepuesto(id);
+                <TableCell>
+                  <Typography
+                    sx={{
+                      fontWeight: 650,
+                    }}
+                  >
+                    {repuesto.nombre}
+                  </Typography>
 
-actualizar();
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                  >
+                    {repuesto.categoria ||
+                      repuesto.unidad ||
+                      "Sin categoría"}
+                  </Typography>
+                </TableCell>
 
-}
+                <TableCell>
+                  {repuesto.ubicacion ||
+                    "—"}
+                </TableCell>
 
-return(
+                <TableCell align="right">
+                  {Number(
+                    repuesto.stock || 0,
+                  ).toLocaleString(
+                    "es-CL",
+                  )}{" "}
+                  {repuesto.unidad || "UN"}
+                </TableCell>
 
-<Paper>
+                <TableCell align="right">
+                  {Number(
+                    repuesto.stock_minimo ||
+                      0,
+                  ).toLocaleString(
+                    "es-CL",
+                  )}
+                </TableCell>
 
-<Table>
+                <TableCell align="right">
+                  {money(repuesto.precio)}
+                </TableCell>
 
-<TableHead>
+                <TableCell>
+                  <Chip
+                    size="small"
+                    color={
+                      repuesto.stock_critico
+                        ? "error"
+                        : "success"
+                    }
+                    label={
+                      repuesto.stock_critico
+                        ? "Stock crítico"
+                        : "Disponible"
+                    }
+                  />
+                </TableCell>
 
-<TableRow>
+                <TableCell align="right">
+                  <Stack
+                    direction="row"
+                    gap={0.25}
+                   sx={{ justifyContent: "flex-end", }}>
+                    <Tooltip title="Registrar movimiento">
+                      <IconButton
+                        color="primary"
+                        onClick={() =>
+                          onMovement(
+                            repuesto,
+                          )
+                        }
+                      >
+                        <SwapVertIcon />
+                      </IconButton>
+                    </Tooltip>
 
-<TableCell>Código</TableCell>
+                    <Tooltip title="Editar repuesto">
+                      <IconButton
+                        onClick={() =>
+                          navigate(
+                            `/inventario/editar/${repuesto.id}`,
+                          )
+                        }
+                      >
+                        <EditIcon />
+                      </IconButton>
+                    </Tooltip>
 
-<TableCell>Nombre</TableCell>
-
-<TableCell>Stock</TableCell>
-
-<TableCell>Precio</TableCell>
-
-<TableCell align="center">
-
-Acciones
-
-</TableCell>
-
-</TableRow>
-
-</TableHead>
-
-<TableBody>
-
-{
-
-repuestos.map((r)=>(
-
-<TableRow key={r.id}>
-
-<TableCell>{r.codigo}</TableCell>
-
-<TableCell>{r.nombre}</TableCell>
-
-<TableCell>{r.stock}</TableCell>
-
-<TableCell>{r.precio}</TableCell>
-
-<TableCell align="center">
-
-<IconButton
-
-onClick={()=>navigate(`/inventario/editar/${r.id}`)}
-
->
-
-<EditIcon/>
-
-</IconButton>
-
-<IconButton
-
-color="error"
-
-onClick={()=>eliminar(r.id)}
-
->
-
-<DeleteIcon/>
-
-</IconButton>
-
-</TableCell>
-
-</TableRow>
-
-))
-
-}
-
-</TableBody>
-
-</Table>
-
-</Paper>
-
-)
-
+                    <Tooltip title="Desactivar repuesto">
+                      <IconButton
+                        color="error"
+                        onClick={() =>
+                          remove(
+                            repuesto.id,
+                          )
+                        }
+                      >
+                        <DeleteIcon />
+                      </IconButton>
+                    </Tooltip>
+                  </Stack>
+                </TableCell>
+              </TableRow>
+            ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
 }

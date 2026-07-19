@@ -28,7 +28,7 @@ class TokenResponse(BaseModel):
 class UserCreate(BaseModel):
     nombre: str = Field(min_length=2, max_length=100)
     correo: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=12, max_length=128)
     role_code: str
     activo: bool = True
 
@@ -36,7 +36,7 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     nombre: str | None = Field(default=None, min_length=2, max_length=100)
     correo: EmailStr | None = None
-    password: str | None = Field(default=None, min_length=8, max_length=128)
+    password: str | None = Field(default=None, min_length=12, max_length=128)
     role_code: str | None = None
     activo: bool | None = None
 

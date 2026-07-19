@@ -1,0 +1,5 @@
+﻿SGG 28.2 Seguridad Comercial Unificada
+Instalado: 2026-07-18 18:53:43
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_28_2_20260718_185256
+Sesiones anteriores revocadas por seguridad
+Controles internos verificados: autenticacion, autorizacion e integridad

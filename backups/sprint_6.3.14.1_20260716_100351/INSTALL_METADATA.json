@@ -1,0 +1,14 @@
+{
+  "files": [
+    "backend/app/schemas/cliente.py",
+    "backend/app/services/cliente_service.py",
+    "frontend-react/src/components/compras/budgets/BudgetDialog.jsx",
+    "frontend-react/src/components/compras/cashFlowProjection/EntryDialog.jsx",
+    "frontend-react/src/components/compras/cashFlowProjection/ScenarioDialog.jsx",
+    "frontend-react/src/components/layouts/MainLayout.jsx",
+    "frontend-react/src/pages/Usuarios.jsx",
+    "frontend-react/src/pages/compras/OrdenCompraDetallePage.jsx",
+    "frontend-react/src/pages/compras/PresupuestoComprasPage.jsx",
+    "frontend-react/src/pages/recepcion/RecepcionPage.jsx"
+  ]
+}

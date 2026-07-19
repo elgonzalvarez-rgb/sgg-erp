@@ -1,0 +1,10 @@
+{
+  "release": "7.4.3",
+  "installed_at": "2026-07-16T20:06:39",
+  "target": "C:\\Users\\elgon\\Desktop\\SGG",
+  "backup": "C:\\Users\\elgon\\Desktop\\SGG\\backups\\release_7.4.3_20260716_200639",
+  "files": [
+    "frontend-react/src/components/layouts/MainLayout.jsx",
+    "frontend-react/src/components/layouts/Sidebar.jsx"
+  ]
+}

@@ -22,6 +22,27 @@ def crear_mano_obra(story, orden):
         )
     )
 
+    if getattr(orden, "modalidad_operacion", "") == "MANTENIMIENTO_ACTIVO_PROPIO":
+        datos = [["Técnico", "Trabajo realizado", "Horas"]]
+        for item in getattr(orden, "mano_obra", []):
+            mecanico = item.mecanico.nombre if getattr(item, "mecanico", None) else ""
+            datos.append([mecanico, item.descripcion or "", f"{item.horas or 0:.2f}"])
+        if len(datos) == 1:
+            datos.append(["", "Sin trabajos registrados", ""])
+        tabla = Table(datos, colWidths=[110, 285, 65])
+        tabla.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), HEADER_BACKGROUND),
+            ("TEXTCOLOR", (0, 0), (-1, 0), HEADER_TEXT),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("GRID", (0, 0), (-1, -1), 0.35, GRID_COLOR),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), TABLE_PADDING),
+            ("TOPPADDING", (0, 0), (-1, -1), TABLE_PADDING),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ]))
+        story.append(tabla)
+        story.append(Spacer(1, 12))
+        return
+
     encabezado = [
         "Mecánico",
         "Trabajo",

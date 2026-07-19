@@ -1,83 +1,31 @@
-SGG ERP — RELEASE 5.4.3.3 COTIZACIÓN PROFESIONAL
+SGG ERP - RELEASE 5.7.1.1
+ÓRDENES DE COMPRA - HOTFIX DE INSTALACIÓN
 
-NUEVO
-- PDF comercial descargable.
-- Logo, cliente, vehículo, diagnóstico, detalle, IVA y total.
-- Vigencia de 15 días y condiciones comerciales.
-- QR de validación.
-- Nueva versión mediante duplicación controlada.
-- Historial comercial de cotizaciones.
-- Registro de generación del PDF.
-- Botones Descargar PDF y Nueva versión en React.
+CORRIGE
+- Registra purchasing_router en main.py de forma idempotente.
+- Copia exclusivamente los 10 archivos declarados en VERSION.json.
+- No recorre carpetas payload antiguas ni archivos residuales.
+- Evita volver a copiar backend completo, __pycache__ o .pyc.
+- Funciona aunque Alembic ya esté ubicado en 20260715_0013.
 
-PAYLOAD MÍNIMO
-Esta release modifica únicamente:
-- backend/app/modules/quotes/api.py
-- backend/app/modules/quotes/repository.py
-- backend/app/modules/quotes/schemas.py
-- backend/app/modules/quotes/service.py
-- backend/app/pdf/cotizacion_pdf.py
-- frontend-react/src/api/quotesApi.js
-- frontend-react/src/pages/cotizaciones/CotizacionDetallePage.jsx
+CAUSA DEL FALLO ANTERIOR
+La 5.7.1 aplicó correctamente la migración 0013, pero las rutas no
+aparecieron porque purchasing_router no quedó registrado en main.py.
+Además, la ejecución se realizó junto a un payload residual que contenía
+archivos de releases anteriores.
 
-NO MODIFICA
-- work_orders
-- autenticación
-- main.py
-- modelos ni migraciones
-- base de datos
-- .git
-- backend/.env
-- backend/venv
-- frontend-react/node_modules
+INSTALACIÓN SEGURA
+1. Crea una carpeta nueva, por ejemplo:
+   C:\Users\elgon\Desktop\RELEASE_5_7_1_1
 
-INSTALACIÓN
-1. Detén backend y frontend.
-2. Descomprime este ZIP.
-3. Abre CMD dentro de la carpeta descomprimida.
-4. Ejecuta:
+2. Descomprime este ZIP dentro de esa carpeta nueva.
 
-   INSTALAR.bat C:\Users\elgon\Desktop\SGG
-
-El instalador:
-- valida que el proyecto coincida con app(9).zip y src(2).zip;
-- no copia nada si detecta diferencias;
-- crea respaldo;
-- copia solo siete archivos;
-- valida Python, import main, rutas FastAPI y build React;
-- hace rollback automático si una validación falla.
-
-MODO FORZADO
-Úsalo únicamente si modificaste intencionalmente alguno de los archivos base:
-
+3. Desde esa carpeta ejecuta:
    INSTALAR_FORZADO.bat C:\Users\elgon\Desktop\SGG
 
-VERIFICACIÓN
+Se usa el instalador forzado porque el rollback de la ejecución anterior
+restauró los archivos 5.7.0, pero Alembic ya dejó la base en 0013.
+Esta situación es conocida y segura para este hotfix.
+
+4. Verifica:
    VERIFICAR.bat C:\Users\elgon\Desktop\SGG
-
-ROLLBACK
-   ROLLBACK.bat C:\Users\elgon\Desktop\SGG
-
-
-CORRECCIÓN 5.4.3.1
-- La validación de rutas ahora recorre APIRoute y _IncludedRouter.
-- Se eliminó el uso directo de `route.path` sin comprobar el tipo.
-- El payload funcional continúa siendo exactamente el mismo de la 5.4.3.
-- Si una comprobación falla, se mantiene el rollback automático.
-
-
-CORRECCIÓN 5.4.3.3
-- Se eliminó la definición de funciones dentro de `python -c`.
-- La comprobación de rutas se ejecuta mediante `verify_routes.py`.
-- Esto evita el SyntaxError de Windows: `import main; def collect(...)`.
-- Se mantiene el payload funcional mínimo de siete archivos.
-- El rollback automático continúa activo.
-
-
-CORRECCIÓN 5.4.3.3
-- La verificación ya no intenta recorrer internamente `_IncludedRouter`.
-- Se utiliza `main.app.openapi()["paths"]`, que representa las rutas
-  realmente publicadas por FastAPI y visibles en Swagger.
-- Si las rutas no aparecen, el diagnóstico muestra también las rutas
-  declaradas directamente en `quotes_router`.
-- El payload funcional continúa limitado a siete archivos.

@@ -69,6 +69,19 @@ const CHECKLIST_BASE = [
   ["NIVELES", "Niveles de fluidos"],
 ];
 
+const CENTRAL_CHECKLIST = [
+  ["FUGAS", "Fugas de aceite"],
+  ["PRESION", "Presión de trabajo"],
+  ["ACEITE", "Nivel y condición del aceite"],
+  ["FILTROS", "Estado de filtros"],
+  ["MANGUERAS", "Mangueras y conexiones"],
+  ["TEMPERATURA", "Temperatura de operación"],
+  ["MOTOR_BOMBA", "Motor y bomba"],
+  ["TABLERO", "Tablero eléctrico y protecciones"],
+  ["RUIDOS", "Ruidos o vibraciones anormales"],
+  ["LIMPIEZA", "Limpieza general del equipo"],
+];
+
 const ACCESSORIES_BASE = [
   "Llave de ruedas",
   "Gata",
@@ -93,11 +106,11 @@ const EMPTY_FORM = {
   generar_ot: true,
 };
 
-function createChecklist() {
-  return CHECKLIST_BASE.map(([codigo, nombre]) => ({
+function createChecklist(isHydraulic = false) {
+  return (isHydraulic ? CENTRAL_CHECKLIST : CHECKLIST_BASE).map(([codigo, nombre]) => ({
     codigo,
     nombre,
-    estado: "GOOD",
+    estado: "NO_APLICA",
     comentario: "",
   }));
 }
@@ -157,11 +170,26 @@ function apiMessage(error, fallback) {
 
   if (Array.isArray(detail)) {
     const messages = detail
-      .map((item) => item?.msg)
-      .filter((item) => typeof item === "string");
+      .map((item) => {
+        const location = Array.isArray(item?.loc)
+          ? item.loc
+              .filter((part) => part !== "body")
+              .join(".")
+          : "";
+
+        const itemMessage =
+          typeof item?.msg === "string"
+            ? item.msg
+            : "Dato inválido";
+
+        return location
+          ? `${location}: ${itemMessage}`
+          : itemMessage;
+      })
+      .filter(Boolean);
 
     if (messages.length > 0) {
-      return messages.join(" ");
+      return messages.join(" · ");
     }
   }
 
@@ -307,7 +335,7 @@ export default function RecepcionPage() {
           "error",
           apiMessage(
             vehiclesResult.reason,
-            "No fue posible cargar los vehículos.",
+            "No fue posible cargar los vehículos y equipos.",
           ),
         );
       }
@@ -431,29 +459,29 @@ export default function RecepcionPage() {
     }
 
     if (!form.vehiculo_id) {
-      return "Selecciona un vehículo.";
+      return "Selecciona un vehículo o equipo.";
     }
 
     if (form.motivo_ingreso.trim().length < 5) {
       return "Describe el motivo de ingreso.";
     }
 
-    if (
-      form.kilometraje === "" &&
-      form.horometro === ""
-    ) {
-      return "Informa kilometraje u horómetro.";
+    const isHydraulic = selectedVehicle?.tipo_vehiculo === "CENTRAL_HIDRAULICA";
+    if (!isHydraulic && form.kilometraje === "") {
+      return "Informa el kilometraje del vehículo o camión.";
     }
 
-    const kilometrajeActual = Number(
+    const lecturaActual = Number(
       selectedVehicle?.kilometraje || 0,
     );
 
+    const lecturaIngresada = isHydraulic ? "" : form.kilometraje;
+
     if (
-      form.kilometraje !== "" &&
-      Number(form.kilometraje) < kilometrajeActual
+      lecturaIngresada !== "" &&
+      Number(lecturaIngresada) < lecturaActual
     ) {
-      return `El kilometraje no puede ser menor a ${kilometrajeActual.toLocaleString(
+      return `${isHydraulic ? "El horómetro" : "El kilometraje"} no puede ser menor a ${lecturaActual.toLocaleString(
         "es-CL",
       )}.`;
     }
@@ -469,10 +497,43 @@ export default function RecepcionPage() {
       return;
     }
 
+    const invalidChecklistItem = checklist.find(
+      (item) =>
+        ![
+          "BUENO",
+          "OBSERVACION",
+          "MALO",
+          "NO_APLICA",
+        ].includes(item.estado),
+    );
+
+    if (invalidChecklistItem) {
+      showNotice(
+        "warning",
+        `Estado inválido en ${invalidChecklistItem.nombre}.`,
+      );
+      return;
+    }
+
+    const missingComment = checklist.find(
+      (item) => ["OBSERVACION", "MALO"].includes(item.estado) && !item.comentario.trim(),
+    );
+
+    if (missingComment) {
+      showNotice("warning", `Debes ingresar un comentario para ${missingComment.nombre}.`);
+      return;
+    }
+
+    const naCount = checklist.filter((item) => item.estado === "NO_APLICA").length;
+    if (naCount > 0 && !window.confirm(`La inspección contiene ${naCount} elemento(s) marcado(s) como N/A. ¿Deseas continuar?`)) {
+      return;
+    }
+
     setSaving(true);
+    let payload = null;
 
     try {
-      const payload = {
+      payload = {
         cliente_id: Number(form.cliente_id),
         vehiculo_id: Number(form.vehiculo_id),
         prioridad: form.prioridad,
@@ -530,6 +591,17 @@ export default function RecepcionPage() {
       resetForm();
       await loadReceptions();
     } catch (error) {
+      console.error(
+        "Error al guardar recepción",
+        {
+          payload,
+          response:
+            error?.response?.data ?? null,
+          status:
+            error?.response?.status ?? null,
+        },
+      );
+
       showNotice(
         "error",
         apiMessage(
@@ -619,7 +691,7 @@ export default function RecepcionPage() {
             alternativeLabel
           >
             {[
-              "Cliente y vehículo",
+              "Cliente y vehículo/equipo",
               "Inspección",
               "Generación de OT",
             ].map((label) => (
@@ -633,23 +705,52 @@ export default function RecepcionPage() {
 
           <Card>
             <CardContent>
-              <Typography
-                variant="h6"
-                gutterBottom
+              <Stack
+                direction="row"
+                gap={1.25}
+                sx={{ alignItems: "center",  mb: 2 }}
               >
-                1. Cliente y vehículo
-              </Typography>
+                <Box
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: "50%",
+                    display: "grid",
+                    placeItems: "center",
+                    bgcolor: "primary.main",
+                    color: "primary.contrastText",
+                    fontWeight: 800,
+                    flexShrink: 0,
+                  }}
+                >
+                  1
+                </Box>
 
-              <Divider sx={{ mb: 2 }} />
+                <Box>
+                  <Typography variant="h6">
+                    Cliente y vehículo/equipo
+                  </Typography>
+
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                  >
+                    Identifica al cliente y el activo que ingresa al taller.
+                  </Typography>
+                </Box>
+              </Stack>
+
+              <Divider sx={{ mb: 3 }} />
 
               <Grid
                 container
                 spacing={2}
               >
                 <Grid
-                  item
-                  xs={12}
-                  md={6}
+                  size={{
+                    xs: 12,
+                    lg: 6,
+                  }}
                 >
                   <Autocomplete
                     options={clients}
@@ -662,15 +763,19 @@ export default function RecepcionPage() {
                     ) =>
                       option?.id === value?.id
                     }
-                    onChange={(_, value) =>
+                    onChange={(_, value) => {
                       setForm((current) => ({
                         ...current,
                         cliente_id:
                           value?.id || "",
                         vehiculo_id: "",
                         kilometraje: "",
-                      }))
-                    }
+                        horometro: "",
+                        nivel_combustible: "1/2",
+                      }));
+                      setChecklist(createChecklist());
+                      setAccessories(createAccessories());
+                    }}
                     renderInput={(params) => (
                       <TextField
                         {...params}
@@ -684,9 +789,10 @@ export default function RecepcionPage() {
                 </Grid>
 
                 <Grid
-                  item
-                  xs={12}
-                  md={6}
+                  size={{
+                    xs: 12,
+                    lg: 6,
+                  }}
                 >
                   <Autocomplete
                     disabled={!form.cliente_id}
@@ -700,23 +806,26 @@ export default function RecepcionPage() {
                     ) =>
                       option?.id === value?.id
                     }
-                    onChange={(_, value) =>
+                    onChange={(_, value) => {
+                      const isCentral = value?.tipo_vehiculo === "CENTRAL_HIDRAULICA";
                       setForm((current) => ({
                         ...current,
                         vehiculo_id:
                           value?.id || "",
-                        kilometraje:
-                          value?.kilometraje ??
-                          "",
-                      }))
-                    }
+                        kilometraje: value?.tipo_vehiculo === "CENTRAL_HIDRAULICA" ? "" : value?.kilometraje ?? "",
+                        horometro: "",
+                        nivel_combustible: isCentral ? "" : "1/2",
+                      }));
+                      setChecklist(createChecklist(isCentral));
+                      setAccessories(isCentral ? [] : createAccessories());
+                    }}
                     renderInput={(params) => (
                       <TextField
                         {...params}
                         fullWidth
                         required
-                        label="Buscar vehículo o patente"
-                        placeholder="Patente, marca o modelo"
+                        label="Buscar vehículo, equipo o patente"
+                        placeholder="Patente/Equipo, marca o modelo"
                       />
                     )}
                   />
@@ -724,8 +833,9 @@ export default function RecepcionPage() {
 
                 {selectedVehicle && (
                   <Grid
-                    item
-                    xs={12}
+                    size={{
+                      xs: 12,
+                    }}
                   >
                     <Alert
                       icon={<DirectionsCarIcon />}
@@ -742,23 +852,19 @@ export default function RecepcionPage() {
                         selectedVehicle.anio,
                         "Año sin registrar",
                       )}{" "}
-                      · Kilometraje registrado:{" "}
-                      {Number(
-                        selectedVehicle.kilometraje ||
-                          0,
-                      ).toLocaleString(
-                        "es-CL",
-                      )}{" "}
-                      km
+                      · {selectedVehicle.tipo_vehiculo === "CENTRAL_HIDRAULICA"
+                        ? `Próxima visita: ${selectedVehicle.proxima_visita || "por programar"}`
+                        : `Kilometraje registrado: ${Number(selectedVehicle.kilometraje || 0).toLocaleString("es-CL")} km`}
                     </Alert>
                   </Grid>
                 )}
 
-                <Grid
-                  item
-                  xs={12}
-                  sm={6}
-                  md={3}
+                {selectedVehicle?.tipo_vehiculo !== "CENTRAL_HIDRAULICA" && <Grid
+                  size={{
+                    xs: 12,
+                    sm: 6,
+                    lg: 3,
+                  }}
                 >
                   <TextField
                     fullWidth
@@ -772,41 +878,20 @@ export default function RecepcionPage() {
                           event.target.value,
                       }))
                     }
-                    inputProps={{
-                      min: 0,
+                    slotProps={{
+                      htmlInput: {
+                        min: 0,
+                      },
                     }}
                   />
-                </Grid>
+                </Grid>}
 
                 <Grid
-                  item
-                  xs={12}
-                  sm={6}
-                  md={3}
-                >
-                  <TextField
-                    fullWidth
-                    label="Horómetro"
-                    type="number"
-                    value={form.horometro}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        horometro:
-                          event.target.value,
-                      }))
-                    }
-                    inputProps={{
-                      min: 0,
-                    }}
-                  />
-                </Grid>
-
-                <Grid
-                  item
-                  xs={12}
-                  sm={6}
-                  md={3}
+                  size={{
+                    xs: 12,
+                    sm: 6,
+                    lg: 3,
+                  }}
                 >
                   <FormControl fullWidth>
                     <InputLabel id="priority-label">
@@ -829,30 +914,31 @@ export default function RecepcionPage() {
                         Normal
                       </MenuItem>
 
-                      <MenuItem value="MEDIUM">
+                      <MenuItem value="MEDIA">
                         Media
                       </MenuItem>
 
-                      <MenuItem value="HIGH">
+                      <MenuItem value="ALTA">
                         Alta
                       </MenuItem>
 
-                      <MenuItem value="CRITICAL">
+                      <MenuItem value="CRITICA">
                         Crítica
                       </MenuItem>
                     </Select>
                   </FormControl>
                 </Grid>
 
-                <Grid
-                  item
-                  xs={12}
-                  sm={6}
-                  md={3}
+                {selectedVehicle?.tipo_vehiculo !== "CENTRAL_HIDRAULICA" && <Grid
+                  size={{
+                    xs: 12,
+                    sm: 6,
+                    lg: 3,
+                  }}
                 >
                   <FormControl fullWidth>
                     <InputLabel id="fuel-label">
-                      Nivel combustible
+                      Nivel de combustible
                     </InputLabel>
 
                     <Select
@@ -860,7 +946,7 @@ export default function RecepcionPage() {
                       value={
                         form.nivel_combustible
                       }
-                      label="Nivel combustible"
+                      label="Nivel de combustible"
                       onChange={(event) =>
                         setForm((current) => ({
                           ...current,
@@ -869,7 +955,7 @@ export default function RecepcionPage() {
                         }))
                       }
                     >
-                      <MenuItem value="EMPTY">
+                      <MenuItem value="VACIO">
                         Vacío
                       </MenuItem>
 
@@ -885,16 +971,17 @@ export default function RecepcionPage() {
                         3/4
                       </MenuItem>
 
-                      <MenuItem value="FULL">
+                      <MenuItem value="LLENO">
                         Lleno
                       </MenuItem>
                     </Select>
                   </FormControl>
-                </Grid>
+                </Grid>}
 
                 <Grid
-                  item
-                  xs={12}
+                  size={{
+                    xs: 12,
+                  }}
                 >
                   <TextField
                     fullWidth
@@ -914,9 +1001,10 @@ export default function RecepcionPage() {
                 </Grid>
 
                 <Grid
-                  item
-                  xs={12}
-                  md={6}
+                  size={{
+                    xs: 12,
+                    md: 6,
+                  }}
                 >
                   <TextField
                     fullWidth
@@ -935,9 +1023,10 @@ export default function RecepcionPage() {
                 </Grid>
 
                 <Grid
-                  item
-                  xs={12}
-                  md={6}
+                  size={{
+                    xs: 12,
+                    md: 6,
+                  }}
                 >
                   <TextField
                     fullWidth
@@ -960,14 +1049,42 @@ export default function RecepcionPage() {
 
           <Card>
             <CardContent>
-              <Typography
-                variant="h6"
-                gutterBottom
+              <Stack
+                direction="row"
+                gap={1.25}
+                sx={{ alignItems: "center",  mb: 2 }}
               >
-                2. Checklist de inspección
-              </Typography>
+                <Box
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: "50%",
+                    display: "grid",
+                    placeItems: "center",
+                    bgcolor: "primary.main",
+                    color: "primary.contrastText",
+                    fontWeight: 800,
+                    flexShrink: 0,
+                  }}
+                >
+                  2
+                </Box>
 
-              <Divider sx={{ mb: 2 }} />
+                <Box>
+                  <Typography variant="h6">
+                    Checklist de inspección
+                  </Typography>
+
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                  >
+                    Registra el estado visual y las observaciones de ingreso.
+                  </Typography>
+                </Box>
+              </Stack>
+
+              <Divider sx={{ mb: 3 }} />
 
               <Grid
                 container
@@ -976,16 +1093,27 @@ export default function RecepcionPage() {
                 {checklist.map(
                   (item, index) => (
                     <Grid
-                      item
-                      xs={12}
-                      md={6}
+                      size={{
+                        xs: 12,
+                        xl: 6,
+                      }}
                       key={item.codigo}
                     >
                       <Paper
                         variant="outlined"
                         sx={{
-                          p: 2,
+                          p: {
+                            xs: 1.75,
+                            sm: 2,
+                          },
                           height: "100%",
+                          borderRadius: 2,
+                          transition:
+                            "border-color 160ms ease, transform 160ms ease",
+                          "&:hover": {
+                            borderColor: "primary.main",
+                            transform: "translateY(-1px)",
+                          },
                         }}
                       >
                         <Typography
@@ -999,6 +1127,13 @@ export default function RecepcionPage() {
                         <RadioGroup
                           row
                           value={item.estado}
+                          sx={{
+                            mt: 0.75,
+                            mb: 1.25,
+                            columnGap: 0.5,
+                            rowGap: 0.25,
+                            flexWrap: "wrap",
+                          }}
                           onChange={(event) =>
                             updateChecklist(
                               index,
@@ -1011,7 +1146,7 @@ export default function RecepcionPage() {
                           }
                         >
                           <FormControlLabel
-                            value="GOOD"
+                            value="BUENO"
                             control={
                               <Radio size="small" />
                             }
@@ -1019,7 +1154,7 @@ export default function RecepcionPage() {
                           />
 
                           <FormControlLabel
-                            value="OBSERVATION"
+                            value="OBSERVACION"
                             control={
                               <Radio size="small" />
                             }
@@ -1027,7 +1162,7 @@ export default function RecepcionPage() {
                           />
 
                           <FormControlLabel
-                            value="BAD"
+                            value="MALO"
                             control={
                               <Radio size="small" />
                             }
@@ -1035,7 +1170,7 @@ export default function RecepcionPage() {
                           />
 
                           <FormControlLabel
-                            value="NOT_APPLICABLE"
+                            value="NO_APLICA"
                             control={
                               <Radio size="small" />
                             }
@@ -1085,10 +1220,11 @@ export default function RecepcionPage() {
                 {accessories.map(
                   (item, index) => (
                     <Grid
-                      item
-                      xs={12}
-                      sm={6}
-                      md={3}
+                      size={{
+                        xs: 12,
+                        sm: 6,
+                        md: 3,
+                      }}
                       key={item.nombre}
                     >
                       <FormControlLabel
@@ -1226,7 +1362,7 @@ export default function RecepcionPage() {
                     </TableCell>
 
                     <TableCell>
-                      Vehículo
+                      Vehículo/Equipo
                     </TableCell>
 
                     <TableCell>
@@ -1472,9 +1608,10 @@ export default function RecepcionPage() {
             sx={{ mt: 0 }}
           >
             <Grid
-              item
-              xs={12}
-              md={6}
+              size={{
+                xs: 12,
+                md: 6,
+              }}
             >
               <Typography color="text.secondary">
                 Cliente
@@ -1489,12 +1626,13 @@ export default function RecepcionPage() {
             </Grid>
 
             <Grid
-              item
-              xs={12}
-              md={6}
+              size={{
+                xs: 12,
+                md: 6,
+              }}
             >
               <Typography color="text.secondary">
-                Vehículo
+                Vehículo/Equipo
               </Typography>
 
               <Typography>
@@ -1505,8 +1643,9 @@ export default function RecepcionPage() {
             </Grid>
 
             <Grid
-              item
-              xs={12}
+              size={{
+                xs: 12,
+              }}
             >
               <Typography color="text.secondary">
                 Motivo
@@ -1521,9 +1660,10 @@ export default function RecepcionPage() {
             </Grid>
 
             <Grid
-              item
-              xs={12}
-              md={6}
+              size={{
+                xs: 12,
+                md: 6,
+              }}
             >
               <Typography color="text.secondary">
                 Estado
@@ -1537,9 +1677,10 @@ export default function RecepcionPage() {
             </Grid>
 
             <Grid
-              item
-              xs={12}
-              md={6}
+              size={{
+                xs: 12,
+                md: 6,
+              }}
             >
               <Typography color="text.secondary">
                 OT

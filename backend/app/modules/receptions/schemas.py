@@ -51,8 +51,6 @@ class ReceptionCreate(BaseModel):
     def validate_business_rules(self):
         if self.nivel_combustible is not None and self.nivel_combustible not in FUEL_LEVELS:
             raise ValueError(f"nivel_combustible debe ser uno de: {', '.join(FUEL_LEVELS)}")
-        if self.kilometraje is None and self.horometro is None:
-            raise ValueError("Debes informar kilometraje u horómetro.")
         return self
 
 
@@ -89,6 +87,26 @@ class ReceptionWorkOrderSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ReceptionPhotoRead(BaseModel):
+    id: int
+    reception_id: int
+    original_name: str | None
+    content_type: str
+    caption: str | None
+    stage: str = "INICIAL"
+    created_at: datetime
+    url: str | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ReceptionPhotoCreate(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    content_type: str = Field(min_length=5, max_length=100)
+    data_base64: str = Field(min_length=1)
+    caption: str | None = Field(default=None, max_length=500)
+    stage: str = Field(default="INICIAL", pattern="^(INICIAL|PROCESO|FINAL)$")
+
+
 class ReceptionRead(BaseModel):
     id: int
     numero: str
@@ -112,6 +130,7 @@ class ReceptionRead(BaseModel):
     orden_trabajo: ReceptionWorkOrderSummary | None
     checklist: list[ReceptionChecklistRead]
     accesorios: list[ReceptionAccessoryRead]
+    fotos: list[ReceptionPhotoRead] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
     model_config = ConfigDict(from_attributes=True)

@@ -1,0 +1,11 @@
+{
+  "files": [
+    "backend/app/modules/purchasing/api.py",
+    "backend/app/modules/purchasing/schemas.py",
+    "backend/app/modules/purchasing/service.py",
+    "frontend-react/src/components/layouts/Sidebar.jsx",
+    "frontend-react/src/pages/compras/ComprasDashboardPage.jsx",
+    "frontend-react/src/router/AppRouter.jsx",
+    "frontend-react/src/services/purchasingApi.js"
+  ]
+}

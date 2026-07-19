@@ -12,7 +12,7 @@ export default function FiltroInventario() {
 
             <Grid container spacing={2}>
 
-                <Grid item xs={12} md={6}>
+                <Grid size={{ xs: 12, md: 6, }}>
 
                     <TextField
 
@@ -24,7 +24,7 @@ export default function FiltroInventario() {
 
                 </Grid>
 
-                <Grid item xs={12} md={6}>
+                <Grid size={{ xs: 12, md: 6, }}>
 
                     <TextField
 

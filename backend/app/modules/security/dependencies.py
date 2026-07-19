@@ -26,3 +26,18 @@ def require_permissions(*required: str, require_all: bool = True) -> Callable:
         return user
 
     return dependency
+
+
+def require_role_codes(*allowed_codes: str) -> Callable:
+    allowed = {code.upper() for code in allowed_codes}
+
+    def dependency(user: Usuario = Depends(get_current_user)) -> Usuario:
+        role_code = (user.role.code if user.role and user.role.active else "").upper()
+        if role_code not in allowed:
+            raise ForbiddenException(
+                "El dashboard ejecutivo está reservado al gerente o líder del área.",
+                details={"allowed_roles": sorted(allowed)},
+            )
+        return user
+
+    return dependency

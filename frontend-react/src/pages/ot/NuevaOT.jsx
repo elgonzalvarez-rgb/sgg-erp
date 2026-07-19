@@ -73,7 +73,7 @@ Nueva Orden de Trabajo
 
 <Grid container spacing={3}>
 
-<Grid item xs={12} md={6}>
+<Grid size={{ xs: 12, md: 6, }}>
 
 <TextField
 
@@ -91,7 +91,7 @@ onChange={cambiar}
 
 </Grid>
 
-<Grid item xs={12} md={6}>
+<Grid size={{ xs: 12, md: 6, }}>
 
 <TextField
 
@@ -109,7 +109,7 @@ onChange={cambiar}
 
 </Grid>
 
-<Grid item xs={12} md={4}>
+<Grid size={{ xs: 12, md: 4, }}>
 
 <TextField
 
@@ -127,7 +127,7 @@ onChange={cambiar}
 
 </Grid>
 
-<Grid item xs={12} md={4}>
+<Grid size={{ xs: 12, md: 4, }}>
 
 <TextField
 
@@ -147,7 +147,7 @@ onChange={cambiar}
 
 </Grid>
 
-<Grid item xs={12} md={4}>
+<Grid size={{ xs: 12, md: 4, }}>
 
 <TextField
 
@@ -187,7 +187,7 @@ Urgente
 
 </Grid>
 
-<Grid item xs={12}>
+<Grid size={{ xs: 12, }}>
 
 <TextField
 
@@ -209,7 +209,7 @@ onChange={cambiar}
 
 </Grid>
 
-<Grid item xs={12}>
+<Grid size={{ xs: 12, }}>
 
 <Button
 

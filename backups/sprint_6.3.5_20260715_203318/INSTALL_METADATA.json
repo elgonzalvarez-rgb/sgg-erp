@@ -1,0 +1,14 @@
+{
+  "files": [
+    "backend/app/modules/purchasing/api.py",
+    "backend/app/modules/purchasing/schemas.py",
+    "backend/app/modules/purchasing/service.py",
+    "frontend-react/src/components/compras/monthlyReports/ReportSummaryCards.jsx",
+    "frontend-react/src/components/compras/monthlyReports/SupplierMonthlyTable.jsx",
+    "frontend-react/src/components/compras/monthlyReports/utils.js",
+    "frontend-react/src/components/layouts/Sidebar.jsx",
+    "frontend-react/src/pages/compras/ReportesComprasPage.jsx",
+    "frontend-react/src/router/AppRouter.jsx",
+    "frontend-react/src/services/purchasingApi.js"
+  ]
+}

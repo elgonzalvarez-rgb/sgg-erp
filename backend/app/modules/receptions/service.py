@@ -10,6 +10,7 @@ from app.core.exceptions import (
     NotFoundException,
 )
 from app.models.orden_trabajo import OrdenTrabajo
+from app.models.ejecucion_ot import EjecucionOT
 from app.models.usuario import Usuario
 from app.modules.receptions.constants import ReceptionStatus
 from app.modules.receptions.models import (
@@ -51,6 +52,16 @@ class ReceptionService:
         data: ReceptionCreate,
         current_user: Usuario,
     ) -> Reception:
+        role_code = getattr(getattr(current_user, "role", None), "code", None)
+        if role_code == "TECNICO":
+            active_execution = self.db.query(EjecucionOT).filter(
+                EjecucionOT.mecanico_id == current_user.id,
+                EjecucionOT.estado.in_(["EN_CURSO", "PAUSADA"]),
+            ).first()
+            if active_execution is not None:
+                raise ConflictException(
+                    "Ya tienes una intervención activa. Finalízala antes de iniciar otro equipo."
+                )
         client = self.repository.get_client(
             data.cliente_id,
         )
@@ -77,17 +88,19 @@ class ReceptionService:
                 "al cliente informado."
             )
 
-        kilometraje_actual = vehicle.kilometraje or 0
+        is_hydraulic = vehicle.tipo_vehiculo == "CENTRAL_HIDRAULICA"
+        lectura_actual = vehicle.kilometraje or 0
+        lectura_ingresada = None if is_hydraulic else data.kilometraje
 
         if (
-            data.kilometraje is not None
-            and data.kilometraje < kilometraje_actual
+            lectura_ingresada is not None
+            and lectura_ingresada < lectura_actual
         ):
             raise BadRequestException(
-                "El kilometraje de recepción no puede ser "
-                "inferior al kilometraje actual del vehículo.",
+                ("El horómetro" if is_hydraulic else "El kilometraje")
+                + " de recepción no puede ser inferior a la lectura actual.",
                 details={
-                    "kilometraje_actual": kilometraje_actual,
+                    "lectura_actual": lectura_actual,
                 },
             )
 
@@ -159,14 +172,28 @@ class ReceptionService:
             # el ID de la recepción dentro de la transacción.
             self.db.flush()
 
-            if (
-                data.kilometraje is not None
-                and data.kilometraje > kilometraje_actual
-            ):
-                vehicle.kilometraje = data.kilometraje
+            if lectura_ingresada is not None and lectura_ingresada > lectura_actual:
+                # La columna historica kilometraje conserva la lectura operacional
+                # principal: kilometraje para vehiculos y horometro para centrales.
+                vehicle.kilometraje = lectura_ingresada
+
+            if is_hydraulic:
+                vehicle.fecha_ultima_visita = datetime.now(timezone.utc).date()
+                vehicle.proxima_visita = self._add_months(vehicle.fecha_ultima_visita, 6)
 
             if data.generar_ot:
-                self._generate_work_order(reception)
+                work_order = self._generate_work_order(reception)
+                if role_code == "TECNICO":
+                    work_order.mecanico_id = current_user.id
+                    work_order.estado = "En reparación"
+                    self.db.add(EjecucionOT(
+                        orden_id=work_order.id,
+                        mecanico_id=current_user.id,
+                        iniciado_por_id=current_user.id,
+                        estado="EN_CURSO",
+                        iniciado_en=datetime.utcnow(),
+                        comentario="Intervención iniciada desde la Recepción inteligente.",
+                    ))
 
             self.db.commit()
 
@@ -205,6 +232,15 @@ class ReceptionService:
             raise
 
         return self.repository.refresh(reception)
+
+    @staticmethod
+    def _add_months(value, months):
+        import calendar
+        month = value.month - 1 + months
+        year = value.year + month // 12
+        month = month % 12 + 1
+        day = min(value.day, calendar.monthrange(year, month)[1])
+        return value.replace(year=year, month=month, day=day)
 
     def generate_work_order(
         self,

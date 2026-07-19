@@ -1,0 +1,3 @@
+﻿SGG 27.9.2.3.1 - Hotfix guardado de vehiculo
+Instalado: 2026-07-18 12:22:22
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_2_3_1_20260718_122155

@@ -1,8 +1,12 @@
-import axios from "axios";
-
-const API = "http://127.0.0.1:8000";
+import api, { getApiErrorMessage } from "../api/api";
 
 export async function getDashboard() {
-  const response = await axios.get(`${API}/dashboard/kpis`);
-  return response.data;
+  try {
+    const response = await api.get("/dashboard/kpis");
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      getApiErrorMessage(error, "No fue posible actualizar los indicadores del panel."),
+    );
+  }
 }

@@ -1,0 +1,28 @@
+{
+  "release": "6.3.10",
+  "pages_refactored": [
+    {
+      "file": "frontend-react/src/pages/compras/TesoreriaPage.jsx",
+      "lines": 186
+    },
+    {
+      "file": "frontend-react/src/pages/compras/ReportesComprasPage.jsx",
+      "lines": 217
+    },
+    {
+      "file": "frontend-react/src/pages/compras/PresupuestoComprasPage.jsx",
+      "lines": 308
+    },
+    {
+      "file": "frontend-react/src/pages/compras/FlujoCajaProyectadoPage.jsx",
+      "lines": 428
+    }
+  ],
+  "shared_dependencies": {
+    "PageHeader": 4,
+    "LoadingPanel": 4,
+    "useNotice": 4,
+    "asArray": 4,
+    "getApiErrorMessage": 4
+  }
+}

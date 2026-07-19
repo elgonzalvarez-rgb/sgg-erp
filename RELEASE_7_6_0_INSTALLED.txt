@@ -1,0 +1,2 @@
+﻿Installed: 2026-07-17T06:36:21.5429074-04:00
+Backup: C:\Users\elgon\Desktop\SGG\backups\release_7.6.0_20260717_063616

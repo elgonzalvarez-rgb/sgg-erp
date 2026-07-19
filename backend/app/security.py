@@ -1,42 +1,35 @@
 from datetime import datetime, timedelta
 from typing import Optional
 
-from jose import JWTError, jwt
-from passlib.context import CryptContext
+"""Compatibilidad legado. La implementación oficial vive en app.core.security."""
+from app.core.security import crear_token, decodificar_token, hash_password, verificar_password
 
 # ===================================================
 # CONFIGURACIÓN JWT
 # ===================================================
 
-SECRET_KEY = "SGG_ERP_SECRET_KEY_2026_CAMBIAR_EN_PRODUCCION"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 480
+SECRET_KEY = None
 
 # ===================================================
 # BCRYPT
 # ===================================================
 
-pwd_context = CryptContext(
-    schemes=["bcrypt"],
-    deprecated="auto",
-)
+pwd_context = None
 
 # ===================================================
 # PASSWORD
 # ===================================================
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    from app.core.security import hash_password as _hash
+    return _hash(password)
 
 
 def verify_password(
     plain_password: str,
     hashed_password: str,
 ) -> bool:
-    return pwd_context.verify(
-        plain_password,
-        hashed_password,
-    )
+    return verificar_password(plain_password, hashed_password)
 
 # ===================================================
 # JWT
@@ -47,35 +40,11 @@ def create_access_token(
     expires_delta: Optional[timedelta] = None,
 ):
 
-    to_encode = data.copy()
-
-    if expires_delta:
-        expire = datetime.utcnow() + expires_delta
-    else:
-        expire = datetime.utcnow() + timedelta(
-            minutes=ACCESS_TOKEN_EXPIRE_MINUTES
-        )
-
-    to_encode.update({"exp": expire})
-
-    return jwt.encode(
-        to_encode,
-        SECRET_KEY,
-        algorithm=ALGORITHM,
-    )
+    minutes = int(expires_delta.total_seconds() / 60) if expires_delta else None
+    return crear_token(data, minutes)
 
 
 def decode_access_token(token: str):
 
-    try:
-
-        payload = jwt.decode(
-            token,
-            SECRET_KEY,
-            algorithms=[ALGORITHM],
-        )
-
-        return payload
-
-    except JWTError:
-        return None
+    try: return decodificar_token(token)
+    except ValueError: return None

@@ -1,0 +1,4 @@
+﻿SGG 27.9.7 - Espacio de trabajo del mecanico y fotografias
+Instalado: 2026-07-18 14:58:18
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_7_20260718_145748
+Migracion segura: vehiculos.anio admite valor vacio

@@ -1,0 +1,6 @@
+{
+  "files": [
+    "frontend-react/src/components/layouts/MainLayout.jsx",
+    "frontend-react/src/components/layouts/Sidebar.jsx"
+  ]
+}

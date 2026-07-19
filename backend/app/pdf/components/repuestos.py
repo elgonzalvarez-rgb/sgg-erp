@@ -23,6 +23,31 @@ def crear_repuestos(story, orden):
         )
     )
 
+    if getattr(orden, "modalidad_operacion", "") == "MANTENIMIENTO_ACTIVO_PROPIO":
+        datos = [["Código", "Material o repuesto", "Cantidad", "Destino"]]
+        for item in getattr(orden, "repuestos", []):
+            datos.append([
+                getattr(item, "codigo", "") or "",
+                getattr(item, "descripcion", "") or "",
+                str(getattr(item, "cantidad", 1) or 1),
+                "Consumo interno",
+            ])
+        if len(datos) == 1:
+            datos.append(["", "Sin materiales registrados", "", ""])
+        tabla = Table(datos, colWidths=[65, 250, 60, 85])
+        tabla.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), HEADER_BACKGROUND),
+            ("TEXTCOLOR", (0, 0), (-1, 0), HEADER_TEXT),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("GRID", (0, 0), (-1, -1), 0.4, GRID_COLOR),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), TABLE_PADDING),
+            ("TOPPADDING", (0, 0), (-1, -1), TABLE_PADDING),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ]))
+        story.append(tabla)
+        story.append(Spacer(1, 12))
+        return
+
     encabezado = [[
         "Código",
         "Descripción",

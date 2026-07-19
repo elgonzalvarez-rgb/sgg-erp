@@ -1,0 +1,12 @@
+{
+  "files": [
+    "frontend-react/src/components/common/SkipLink.jsx",
+    "frontend-react/src/components/dashboard/KPICard.jsx",
+    "frontend-react/src/components/layouts/MainLayout.jsx",
+    "frontend-react/src/components/layouts/Navbar.jsx",
+    "frontend-react/src/components/layouts/Sidebar.jsx",
+    "frontend-react/src/main.jsx",
+    "frontend-react/src/pages/Dashboard/Dashboard.jsx",
+    "frontend-react/src/styles/accessibility.css"
+  ]
+}

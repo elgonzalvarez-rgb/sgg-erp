@@ -1,0 +1,4 @@
+﻿SGG 27.9.3 - Vehiculos y Equipos
+Instalado: 2026-07-18 12:31:48
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_27_9_3_20260718_123121
+Sin migraciones de base de datos

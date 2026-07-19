@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
@@ -16,6 +17,16 @@ from app.modules.work_orders.schemas import (
     WorkOrderListItem,
     WorkOrderRead,
     WorkOrderTransitionRead,
+    ExecutionComment,
+    ExecutionSummaryRead,
+    TechnicalLogCreate,
+    TechnicalClosureRead,
+    TechnicalClosureUpdate,
+    TechnicalClosureReview,
+    TechnicalClosureReopen,
+    FinancialClosureRead,
+    FinancialClosureUpdate,
+    FinancialClosureReview,
 )
 from app.modules.work_orders.service import WorkOrderService
 
@@ -38,9 +49,9 @@ def list_work_orders(
     limit: int = Query(default=100, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_permissions("work_orders.view")),
+    current_user: Usuario = Depends(require_permissions("work_orders.view")),
 ):
-    return WorkOrderService(db).list(
+    return WorkOrderService(db, current_user).list(
         query=q,
         status=work_order_status.value if work_order_status else None,
         priority=priority.value if priority else None,
@@ -65,18 +76,27 @@ def list_mechanics(
 def get_work_order_transitions(
     work_order_id: int,
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_permissions("work_orders.view")),
+    current_user: Usuario = Depends(require_permissions("work_orders.view")),
 ):
-    return WorkOrderService(db).transitions(work_order_id)
+    return WorkOrderService(db, current_user).transitions(work_order_id)
 
 
 @router.get("/{work_order_id}", response_model=WorkOrderRead)
 def get_work_order(
     work_order_id: int,
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_permissions("work_orders.view")),
+    current_user: Usuario = Depends(require_permissions("work_orders.view")),
 ):
-    return WorkOrderService(db).get(work_order_id)
+    return WorkOrderService(db, current_user).get(work_order_id)
+
+
+@router.post("/{work_order_id}/claim", response_model=WorkOrderRead)
+def claim_work_order(
+    work_order_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_permissions("work_orders.update")),
+):
+    return WorkOrderService(db, current_user).claim(work_order_id)
 
 
 @router.patch("/{work_order_id}/mechanic", response_model=WorkOrderRead)
@@ -219,3 +239,143 @@ def update_discount(
         data,
         current_user,
     )
+
+
+@router.get(
+    "/{work_order_id}/execution",
+    response_model=ExecutionSummaryRead,
+)
+def get_execution_summary(
+    work_order_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_permissions("work_orders.view")),
+):
+    service = WorkOrderService(db, current_user)
+    service.get(work_order_id)
+    return service.execution_summary(work_order_id)
+
+
+@router.post(
+    "/{work_order_id}/execution/start",
+    response_model=ExecutionSummaryRead,
+)
+def start_execution(
+    work_order_id: int,
+    data: ExecutionComment,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_permissions("work_orders.update")),
+):
+    return WorkOrderService(db).start_execution(work_order_id, data, current_user)
+
+
+@router.post(
+    "/{work_order_id}/execution/pause",
+    response_model=ExecutionSummaryRead,
+)
+def pause_execution(
+    work_order_id: int,
+    data: ExecutionComment,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_permissions("work_orders.update")),
+):
+    return WorkOrderService(db).pause_execution(work_order_id, data, current_user)
+
+
+@router.post(
+    "/{work_order_id}/execution/resume",
+    response_model=ExecutionSummaryRead,
+)
+def resume_execution(
+    work_order_id: int,
+    data: ExecutionComment,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_permissions("work_orders.update")),
+):
+    return WorkOrderService(db).resume_execution(work_order_id, data, current_user)
+
+
+@router.post(
+    "/{work_order_id}/execution/finish",
+    response_model=ExecutionSummaryRead,
+)
+def finish_execution(
+    work_order_id: int,
+    data: ExecutionComment,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_permissions("work_orders.update")),
+):
+    return WorkOrderService(db).finish_execution(work_order_id, data, current_user)
+
+
+@router.post(
+    "/{work_order_id}/technical-log",
+    response_model=WorkOrderRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_technical_log(
+    work_order_id: int,
+    data: TechnicalLogCreate,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_permissions("work_orders.update")),
+):
+    return WorkOrderService(db).add_technical_log(work_order_id, data, current_user)
+
+
+@router.get("/{work_order_id}/technical-closure", response_model=TechnicalClosureRead)
+def get_technical_closure(work_order_id: int, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.view"))):
+    return WorkOrderService(db, current_user).technical_closure(work_order_id)
+
+
+@router.put("/{work_order_id}/technical-closure", response_model=TechnicalClosureRead)
+def save_technical_closure(work_order_id: int, data: TechnicalClosureUpdate, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
+    return WorkOrderService(db).save_technical_closure(work_order_id, data, current_user)
+
+
+@router.post("/{work_order_id}/technical-closure/submit", response_model=TechnicalClosureRead)
+def submit_technical_closure(work_order_id: int, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
+    return WorkOrderService(db).submit_technical_closure(work_order_id, current_user)
+
+
+@router.post("/{work_order_id}/technical-closure/approve", response_model=TechnicalClosureRead)
+def approve_technical_closure(work_order_id: int, data: TechnicalClosureReview, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
+    return WorkOrderService(db).review_technical_closure(work_order_id, current_user, True, data.comentario)
+
+
+@router.post("/{work_order_id}/technical-closure/return", response_model=TechnicalClosureRead)
+def return_technical_closure(work_order_id: int, data: TechnicalClosureReview, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
+    return WorkOrderService(db).review_technical_closure(work_order_id, current_user, False, data.comentario)
+
+
+@router.post("/{work_order_id}/technical-closure/reopen", response_model=TechnicalClosureRead)
+def reopen_technical_closure(work_order_id: int, data: TechnicalClosureReopen, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
+    return WorkOrderService(db).reopen_technical_closure(work_order_id, current_user, data.motivo)
+
+
+@router.get("/{work_order_id}/technical-closure/pdf")
+def technical_closure_pdf(work_order_id: int, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.view"))):
+    from app.pdf.cierre_tecnico_pdf import build_technical_closure_pdf
+    service = WorkOrderService(db, current_user)
+    order = service.get(work_order_id)
+    closure = service.technical_closure(work_order_id)
+    content = build_technical_closure_pdf(order, closure)
+    return Response(content=content, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{order.numero_ot}_informe_tecnico.pdf"'})
+
+
+@router.get("/{work_order_id}/financial-closure", response_model=FinancialClosureRead)
+def get_financial_closure(work_order_id: int, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.view"))):
+    return WorkOrderService(db, current_user).financial_closure(work_order_id)
+
+
+@router.put("/{work_order_id}/financial-closure", response_model=FinancialClosureRead)
+def save_financial_closure(work_order_id: int, data: FinancialClosureUpdate, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
+    return WorkOrderService(db).save_financial_closure(work_order_id, data, current_user)
+
+
+@router.post("/{work_order_id}/financial-closure/close", response_model=FinancialClosureRead)
+def close_financial_closure(work_order_id: int, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
+    return WorkOrderService(db).close_financial(work_order_id, current_user)
+
+
+@router.post("/{work_order_id}/financial-closure/reopen", response_model=FinancialClosureRead)
+def reopen_financial_closure(work_order_id: int, data: FinancialClosureReview, db: Session = Depends(get_db), current_user: Usuario = Depends(require_permissions("work_orders.update"))):
+    return WorkOrderService(db).reopen_financial(work_order_id, current_user, data.motivo)

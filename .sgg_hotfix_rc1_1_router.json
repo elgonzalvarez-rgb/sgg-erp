@@ -1,0 +1,9 @@
+{
+  "release": "SGG HOTFIX RC1.1 APP ROUTER",
+  "base": "SGG(18)",
+  "installed_at": "2026-07-17T09:41:57.604983",
+  "target": "C:\\Users\\elgon\\Desktop\\SGG\\frontend-react\\src\\router\\AppRouter.jsx",
+  "backup": "C:\\Users\\elgon\\Desktop\\SGG\\_release_backups\\hotfix_rc1_1_router_20260717_094157\\frontend-react\\src\\router\\AppRouter.jsx",
+  "sha256_before": "fcd65ae7012c842b4713e0b4c36963a9c5e691e314d36c33421351c05c31726e",
+  "sha256_after": "d084077a30947c34ece7a9de2ce513891f8c8901594ce3de19edf644f27e6094"
+}

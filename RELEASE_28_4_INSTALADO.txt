@@ -1,0 +1,8 @@
+﻿SGG 28.4 Pro - Ciclo comercial unificado
+Instalado: 2026-07-18 20:37:07
+Respaldo: C:\Users\elgon\Desktop\SGG PARA TALLERES\SGG\_sgg_backups\release_28_4_20260718_203627
+Sesiones anteriores revocadas por seguridad
+Controles internos verificados: autenticacion, autorizacion e integridad
+Hotfix: componente Stack disponible en Vehiculos y Equipos
+Incluye 28.3: cotizacion y autorizacion antes de ejecutar
+Incluye 28.4: reserva, consumo, faltantes, compras y cierre financiero

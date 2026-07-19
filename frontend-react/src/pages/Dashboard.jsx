@@ -52,11 +52,8 @@ export default function Dashboard() {
                     cards.map((card) => (
 
                         <Grid
-                            item
-                            xs={12}
-                            md={3}
                             key={card.titulo}
-                        >
+                         size={{ xs: 12, md: 3, }}>
 
                             <Paper
                                 elevation={3}

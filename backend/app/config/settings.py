@@ -9,9 +9,9 @@ class Settings(BaseSettings):
     """Configuración central de SGG cargada desde variables de entorno."""
 
     ENVIRONMENT: Literal["development", "test", "production"] = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
     APP_NAME: str = "SGG ERP"
-    APP_VERSION: str = "2.1.0"
+    APP_VERSION: str = "2.1.5"
     API_PREFIX: str = ""
 
     DB_HOST: str = "localhost"
@@ -25,9 +25,13 @@ class Settings(BaseSettings):
 
     SECRET_KEY: str = Field(default="cambiar-en-produccion", repr=False)
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    LOGIN_RATE_LIMIT_ATTEMPTS: int = 5
+    LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 300
 
     CORS_ORIGINS: str = "http://localhost:5173"
+    APP_TIMEZONE: str = "America/Santiago"
 
     SMTP_HOST: str = "smtp.office365.com"
     SMTP_PORT: int = 587
@@ -54,8 +58,18 @@ class Settings(BaseSettings):
         )
 
     def validate_production(self) -> None:
-        if self.ENVIRONMENT == "production" and self.SECRET_KEY == "cambiar-en-produccion":
-            raise RuntimeError("SECRET_KEY debe configurarse en producción")
+        if self.ENVIRONMENT != "production":
+            return
+        if len(self.SECRET_KEY) < 48 or self.SECRET_KEY == "cambiar-en-produccion":
+            raise RuntimeError("SECRET_KEY de producción debe ser aleatoria y tener al menos 48 caracteres")
+        if self.DEBUG:
+            raise RuntimeError("DEBUG debe estar desactivado en producción")
+        if self.DB_PASSWORD in {"", "postgres", "password"}:
+            raise RuntimeError("DB_PASSWORD de producción no puede utilizar un valor predeterminado")
+        if not self.cors_origins or "*" in self.cors_origins:
+            raise RuntimeError("CORS_ORIGINS debe contener orígenes HTTPS explícitos")
+        if any(not origin.startswith("https://") for origin in self.cors_origins):
+            raise RuntimeError("Todos los CORS_ORIGINS deben utilizar HTTPS en producción")
 
 
 @lru_cache

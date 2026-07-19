@@ -1,0 +1,1957 @@
+import sqlalchemy as sa
+from datetime import datetime, timedelta
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.exceptions import ConflictException, NotFoundException
+from app.communications.email.purchase_order_mailer import PurchaseOrderMailer
+from app.models.movimiento_inventario import MovimientoInventario
+from app.models.repuesto import Repuesto
+from app.modules.purchasing.models import (
+    PurchaseOrder,
+    PurchaseOrderItem,
+    PurchaseReceipt,
+    PurchaseReceiptItem,
+    PurchaseOrderEmail,
+    PurchaseRequisition,
+    PurchaseRequisitionItem,
+    SupplierInvoice,
+    SupplierPayment,
+    Supplier,
+    SupplierPart,
+)
+from app.modules.purchasing.schemas import (
+    SupplierCreate,
+    SupplierPartCreate,
+    SupplierUpdate,
+    PurchaseOrderCreate,
+    PurchaseOrderUpdate,
+    PurchaseReceiptCreate,
+    PurchaseOrderEmailSend,
+    PurchaseRequisitionCreate,
+    PurchaseRequisitionUpdate,
+    PurchaseRequisitionConvert,
+    SupplierInvoiceCreate,
+    SupplierInvoiceUpdate,
+    SupplierPaymentCreate,
+)
+
+
+class SupplierService:
+    def __init__(self, db: Session):
+        self.db = db
+
+    @staticmethod
+    def _normalize_rut(value: str) -> str:
+        return value.strip().upper()
+
+    def list(self, query: str | None = None, active_only: bool = False):
+        stmt = select(Supplier)
+
+        if query:
+            pattern = f"%{query.strip()}%"
+            stmt = stmt.where(
+                or_(
+                    Supplier.rut.ilike(pattern),
+                    Supplier.razon_social.ilike(pattern),
+                    Supplier.nombre_fantasia.ilike(pattern),
+                    Supplier.contacto.ilike(pattern),
+                )
+            )
+
+        if active_only:
+            stmt = stmt.where(Supplier.activo.is_(True))
+
+        stmt = stmt.order_by(
+            Supplier.activo.desc(),
+            Supplier.razon_social.asc(),
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def get(self, supplier_id: int) -> Supplier:
+        supplier = self.db.get(Supplier, supplier_id)
+        if supplier is None:
+            raise NotFoundException("Proveedor", supplier_id)
+        return supplier
+
+    def create(self, data: SupplierCreate) -> Supplier:
+        rut = self._normalize_rut(data.rut)
+        existing = self.db.scalar(
+            select(Supplier).where(Supplier.rut == rut)
+        )
+        if existing is not None:
+            raise ConflictException("Ya existe un proveedor con ese RUT.")
+
+        values = data.model_dump()
+        values["rut"] = rut
+        values["razon_social"] = data.razon_social.strip()
+        supplier = Supplier(**values)
+
+        self.db.add(supplier)
+        self.db.commit()
+        self.db.refresh(supplier)
+        return supplier
+
+    def update(
+        self,
+        supplier_id: int,
+        data: SupplierUpdate,
+    ) -> Supplier:
+        supplier = self.get(supplier_id)
+        values = data.model_dump(exclude_unset=True)
+
+        if "rut" in values and values["rut"] is not None:
+            rut = self._normalize_rut(values["rut"])
+            existing = self.db.scalar(
+                select(Supplier).where(
+                    Supplier.rut == rut,
+                    Supplier.id != supplier_id,
+                )
+            )
+            if existing is not None:
+                raise ConflictException(
+                    "Ya existe otro proveedor con ese RUT."
+                )
+            values["rut"] = rut
+
+        for field, value in values.items():
+            setattr(supplier, field, value)
+
+        self.db.commit()
+        self.db.refresh(supplier)
+        return supplier
+
+    def deactivate(self, supplier_id: int):
+        supplier = self.get(supplier_id)
+        supplier.activo = False
+        self.db.commit()
+        return {
+            "success": True,
+            "message": "Proveedor desactivado correctamente.",
+        }
+
+    def catalog(self, supplier_id: int):
+        self.get(supplier_id)
+        stmt = (
+            select(SupplierPart)
+            .options(selectinload(SupplierPart.repuesto))
+            .where(SupplierPart.proveedor_id == supplier_id)
+            .order_by(
+                SupplierPart.es_preferido.desc(),
+                SupplierPart.updated_at.desc(),
+            )
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def upsert_catalog_item(
+        self,
+        supplier_id: int,
+        data: SupplierPartCreate,
+    ):
+        self.get(supplier_id)
+
+        part = self.db.get(Repuesto, data.repuesto_id)
+        if part is None:
+            raise NotFoundException("Repuesto", data.repuesto_id)
+
+        item = self.db.scalar(
+            select(SupplierPart).where(
+                SupplierPart.proveedor_id == supplier_id,
+                SupplierPart.repuesto_id == data.repuesto_id,
+            )
+        )
+
+        if item is None:
+            item = SupplierPart(
+                proveedor_id=supplier_id,
+                repuesto_id=data.repuesto_id,
+            )
+            self.db.add(item)
+
+        values = data.model_dump()
+
+        if values.get("es_preferido"):
+            preferred_items = self.db.scalars(
+                select(SupplierPart).where(
+                    SupplierPart.repuesto_id == data.repuesto_id,
+                    SupplierPart.id != (item.id or 0),
+                )
+            ).all()
+            for preferred in preferred_items:
+                preferred.es_preferido = False
+
+        for field, value in values.items():
+            if field != "repuesto_id":
+                setattr(item, field, value)
+
+        self.db.commit()
+
+        stmt = (
+            select(SupplierPart)
+            .options(selectinload(SupplierPart.repuesto))
+            .where(SupplierPart.id == item.id)
+        )
+        return self.db.scalar(stmt)
+
+    def remove_catalog_item(
+        self,
+        supplier_id: int,
+        item_id: int,
+    ):
+        item = self.db.scalar(
+            select(SupplierPart).where(
+                SupplierPart.id == item_id,
+                SupplierPart.proveedor_id == supplier_id,
+            )
+        )
+        if item is None:
+            raise NotFoundException("Ítem de catálogo", item_id)
+
+        self.db.delete(item)
+        self.db.commit()
+        return {
+            "success": True,
+            "message": "Repuesto eliminado del catálogo.",
+        }
+
+
+class PurchaseOrderService:
+    TAX_RATE = 0.19
+    EDITABLE_STATUS = "BORRADOR"
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    @staticmethod
+    def _options():
+        return (
+            selectinload(PurchaseOrder.proveedor),
+            selectinload(PurchaseOrder.items).selectinload(
+                PurchaseOrderItem.repuesto
+            ),
+            selectinload(PurchaseOrder.recepciones)
+            .selectinload(PurchaseReceipt.items)
+            .selectinload(PurchaseReceiptItem.repuesto),
+        )
+
+    def list_orders(
+        self,
+        estado: str | None = None,
+        proveedor_id: int | None = None,
+    ):
+        stmt = select(PurchaseOrder).options(*self._options())
+
+        if estado:
+            stmt = stmt.where(PurchaseOrder.estado == estado)
+
+        if proveedor_id:
+            stmt = stmt.where(PurchaseOrder.proveedor_id == proveedor_id)
+
+        stmt = stmt.order_by(
+            PurchaseOrder.fecha_emision.desc(),
+            PurchaseOrder.id.desc(),
+        )
+        return list(self.db.scalars(stmt).unique().all())
+
+    def get(self, order_id: int) -> PurchaseOrder:
+        stmt = (
+            select(PurchaseOrder)
+            .options(*self._options())
+            .where(PurchaseOrder.id == order_id)
+        )
+        order = self.db.scalar(stmt)
+        if order is None:
+            raise NotFoundException("Orden de compra", order_id)
+
+        for item in order.items:
+            item.cantidad_pendiente = round(
+                max(
+                    float(item.cantidad or 0)
+                    - float(item.cantidad_recibida or 0),
+                    0,
+                ),
+                4,
+            )
+
+        return order
+
+    def _next_number(self) -> str:
+        last_id = self.db.scalar(select(sa.func.max(PurchaseOrder.id))) or 0
+        return f"OC-{last_id + 1:06d}"
+
+    @staticmethod
+    def _item_total(item) -> float:
+        gross = float(item.cantidad) * float(item.precio_unitario)
+        return round(max(gross - float(item.descuento or 0), 0), 2)
+
+    def _recalculate(self, order: PurchaseOrder) -> None:
+        subtotal = sum(float(item.total or 0) for item in order.items)
+        discount = min(max(float(order.descuento or 0), 0), subtotal)
+        taxable = subtotal - discount
+        tax = round(taxable * self.TAX_RATE, 2)
+
+        order.subtotal = round(subtotal, 2)
+        order.descuento = round(discount, 2)
+        order.iva = tax
+        order.total = round(taxable + tax, 2)
+
+    def _build_items(self, values):
+        items = []
+        for item in values:
+            part = self.db.get(Repuesto, item.repuesto_id)
+            if part is None:
+                raise NotFoundException("Repuesto", item.repuesto_id)
+
+            items.append(
+                PurchaseOrderItem(
+                    repuesto_id=item.repuesto_id,
+                    descripcion=item.descripcion.strip(),
+                    cantidad=float(item.cantidad),
+                    precio_unitario=float(item.precio_unitario),
+                    descuento=float(item.descuento or 0),
+                    total=self._item_total(item),
+                )
+            )
+        return items
+
+    def create(self, data: PurchaseOrderCreate, current_user) -> PurchaseOrder:
+        supplier = self.db.get(Supplier, data.proveedor_id)
+        if supplier is None:
+            raise NotFoundException("Proveedor", data.proveedor_id)
+
+        order = PurchaseOrder(
+            numero=self._next_number(),
+            proveedor_id=data.proveedor_id,
+            estado="BORRADOR",
+            fecha_entrega_estimada=data.fecha_entrega_estimada,
+            observaciones=(data.observaciones or "").strip() or None,
+            descuento=float(data.descuento or 0),
+            created_by_id=current_user.id,
+            items=self._build_items(data.items),
+        )
+        self._recalculate(order)
+        self.db.add(order)
+        self.db.commit()
+        return self.get(order.id)
+
+    def update(
+        self,
+        order_id: int,
+        data: PurchaseOrderUpdate,
+    ) -> PurchaseOrder:
+        order = self.get(order_id)
+        if order.estado != self.EDITABLE_STATUS:
+            raise ConflictException(
+                "Solo una orden en borrador puede modificarse."
+            )
+
+        values = data.model_dump(exclude_unset=True)
+
+        if "proveedor_id" in values:
+            supplier = self.db.get(Supplier, values["proveedor_id"])
+            if supplier is None:
+                raise NotFoundException(
+                    "Proveedor",
+                    values["proveedor_id"],
+                )
+            order.proveedor_id = values["proveedor_id"]
+
+        if "fecha_entrega_estimada" in values:
+            order.fecha_entrega_estimada = values["fecha_entrega_estimada"]
+
+        if "observaciones" in values:
+            order.observaciones = (
+                (values["observaciones"] or "").strip() or None
+            )
+
+        if "descuento" in values:
+            order.descuento = float(values["descuento"] or 0)
+
+        if data.items is not None:
+            order.items.clear()
+            order.items = self._build_items(data.items)
+
+        self._recalculate(order)
+        self.db.commit()
+        return self.get(order.id)
+
+    def change_status(
+        self,
+        order_id: int,
+        new_status: str,
+    ) -> PurchaseOrder:
+        order = self.get(order_id)
+        transitions = {
+            "BORRADOR": {"ENVIADA", "ANULADA"},
+            "ENVIADA": {"APROBADA", "ANULADA"},
+            "APROBADA": {"ANULADA"},
+            "ANULADA": set(),
+        }
+        allowed = transitions.get(order.estado, set())
+        if new_status not in allowed:
+            raise ConflictException(
+                f"No se puede pasar de {order.estado} a {new_status}."
+            )
+
+        if new_status == "ENVIADA" and not order.items:
+            raise ConflictException(
+                "La orden debe contener al menos un ítem."
+            )
+
+        order.estado = new_status
+        self.db.commit()
+        return self.get(order.id)
+
+    def _next_receipt_number(self) -> str:
+        last_id = self.db.scalar(
+            select(sa.func.max(PurchaseReceipt.id))
+        ) or 0
+        return f"RC-{last_id + 1:06d}"
+
+    def list_receipts(
+        self,
+        order_id: int,
+    ):
+        self.get(order_id)
+
+        stmt = (
+            select(PurchaseReceipt)
+            .options(
+                selectinload(PurchaseReceipt.items)
+                .selectinload(PurchaseReceiptItem.repuesto)
+            )
+            .where(
+                PurchaseReceipt.orden_compra_id == order_id
+            )
+            .order_by(
+                PurchaseReceipt.fecha_recepcion.desc(),
+                PurchaseReceipt.id.desc(),
+            )
+        )
+        return list(
+            self.db.scalars(stmt).unique().all()
+        )
+
+    def get_receipt(
+        self,
+        order_id: int,
+        receipt_id: int,
+    ):
+        self.get(order_id)
+
+        stmt = (
+            select(PurchaseReceipt)
+            .options(
+                selectinload(
+                    PurchaseReceipt.items
+                ).selectinload(
+                    PurchaseReceiptItem.repuesto
+                )
+            )
+            .where(
+                PurchaseReceipt.id == receipt_id,
+                PurchaseReceipt.orden_compra_id
+                == order_id,
+            )
+        )
+        receipt = self.db.scalar(stmt)
+
+        if receipt is None:
+            raise NotFoundException(
+                "Recepción de compra",
+                receipt_id,
+            )
+
+        return receipt
+
+    def receive(
+        self,
+        order_id: int,
+        data: PurchaseReceiptCreate,
+        current_user,
+    ):
+        order = self.get(order_id)
+
+        if order.estado not in {
+            "APROBADA",
+            "RECIBIDA_PARCIAL",
+        }:
+            raise ConflictException(
+                "Solo una orden aprobada o parcialmente "
+                "recibida puede recepcionarse."
+            )
+
+        order_items = {
+            item.id: item
+            for item in order.items
+        }
+
+        receipt = PurchaseReceipt(
+            numero=self._next_receipt_number(),
+            orden_compra_id=order.id,
+            documento_referencia=(
+                data.documento_referencia or ""
+            ).strip() or None,
+            observaciones=(
+                data.observaciones or ""
+            ).strip() or None,
+            recibido_por_id=current_user.id,
+        )
+
+        touched_ids: set[int] = set()
+
+        for incoming in data.items:
+            if incoming.orden_item_id in touched_ids:
+                raise ConflictException(
+                    "Un ítem de la OC no puede repetirse "
+                    "en la misma recepción."
+                )
+            touched_ids.add(incoming.orden_item_id)
+
+            order_item = order_items.get(
+                incoming.orden_item_id
+            )
+
+            if order_item is None:
+                raise NotFoundException(
+                    "Ítem de orden de compra",
+                    incoming.orden_item_id,
+                )
+
+            pending = (
+                float(order_item.cantidad or 0)
+                - float(order_item.cantidad_recibida or 0)
+            )
+            quantity = float(incoming.cantidad)
+
+            if quantity > pending + 0.000001:
+                raise ConflictException(
+                    f"El ítem {order_item.descripcion} "
+                    f"tiene solo {pending:g} unidad(es) "
+                    "pendiente(s)."
+                )
+
+            part = self.db.get(
+                Repuesto,
+                order_item.repuesto_id,
+            )
+            if part is None:
+                raise NotFoundException(
+                    "Repuesto",
+                    order_item.repuesto_id,
+                )
+
+            old_stock = float(part.stock or 0)
+            new_stock = old_stock + quantity
+            unit_cost = float(
+                order_item.precio_unitario or 0
+            )
+
+            old_cost = float(part.costo or 0)
+            if new_stock > 0:
+                weighted_cost = (
+                    old_stock * old_cost
+                    + quantity * unit_cost
+                ) / new_stock
+            else:
+                weighted_cost = unit_cost
+
+            part.stock = round(new_stock, 4)
+            part.costo = round(weighted_cost, 2)
+            order_item.cantidad_recibida = round(
+                float(order_item.cantidad_recibida or 0)
+                + quantity,
+                4,
+            )
+
+            receipt.items.append(
+                PurchaseReceiptItem(
+                    orden_item_id=order_item.id,
+                    repuesto_id=part.id,
+                    cantidad=quantity,
+                    costo_unitario=unit_cost,
+                    stock_anterior=old_stock,
+                    stock_nuevo=new_stock,
+                )
+            )
+
+            self.db.add(
+                MovimientoInventario(
+                    repuesto_id=part.id,
+                    usuario_id=current_user.id,
+                    tipo="ENTRADA",
+                    cantidad=quantity,
+                    stock_anterior=old_stock,
+                    stock_nuevo=new_stock,
+                    costo_unitario=unit_cost,
+                    motivo="Recepción de orden de compra",
+                    referencia=(
+                        f"{order.numero} / {receipt.numero}"
+                    ),
+                )
+            )
+
+        self.db.add(receipt)
+        self.db.flush()
+
+        all_received = all(
+            float(item.cantidad_recibida or 0)
+            >= float(item.cantidad or 0) - 0.000001
+            for item in order.items
+        )
+        order.estado = (
+            "RECIBIDA_TOTAL"
+            if all_received
+            else "RECIBIDA_PARCIAL"
+        )
+
+        self.db.commit()
+
+        stmt = (
+            select(PurchaseReceipt)
+            .options(
+                selectinload(PurchaseReceipt.items)
+                .selectinload(PurchaseReceiptItem.repuesto)
+            )
+            .where(PurchaseReceipt.id == receipt.id)
+        )
+        return self.db.scalar(stmt)
+
+
+def email_history(self, order_id: int):
+    self.get(order_id)
+
+    stmt = (
+        select(PurchaseOrderEmail)
+        .where(
+            PurchaseOrderEmail.orden_compra_id
+            == order_id
+        )
+        .order_by(
+            PurchaseOrderEmail.enviado_en.desc(),
+            PurchaseOrderEmail.id.desc(),
+        )
+    )
+    return list(self.db.scalars(stmt).all())
+
+def send_email(
+    self,
+    order_id: int,
+    data: PurchaseOrderEmailSend,
+    current_user,
+):
+    from app.pdf.orden_compra_pdf import (
+        build_purchase_order_pdf,
+    )
+
+    order = self.get(order_id)
+
+    if order.estado == "ANULADA":
+        raise ConflictException(
+            "No se puede enviar una orden anulada."
+        )
+
+    subject = (
+        (data.asunto or "").strip()
+        or f"Orden de compra {order.numero}"
+    )
+    message_text = (
+        (data.mensaje or "").strip()
+        or (
+            "Estimado proveedor, adjuntamos la orden "
+            f"de compra {order.numero}."
+        )
+    )
+
+    html = (
+        "<div style='font-family:Arial,sans-serif'>"
+        f"<p>{message_text}</p>"
+        f"<p><strong>Proveedor:</strong> "
+        f"{order.proveedor.razon_social}</p>"
+        f"<p><strong>Total:</strong> "
+        f"${float(order.total or 0):,.0f}</p>"
+        "<p>Saludos cordiales,<br>SGG ERP</p>"
+        "</div>"
+    )
+
+    record = PurchaseOrderEmail(
+        orden_compra_id=order.id,
+        destinatario=str(data.destinatario),
+        copia=", ".join(
+            str(item)
+            for item in data.copia
+        ) or None,
+        asunto=subject,
+        mensaje=message_text,
+        estado="PENDIENTE",
+        enviado_por_id=current_user.id,
+    )
+    self.db.add(record)
+    self.db.flush()
+
+    try:
+        pdf_content = build_purchase_order_pdf(order)
+        status = PurchaseOrderMailer().send(
+            to=str(data.destinatario),
+            cc=[
+                str(item)
+                for item in data.copia
+            ],
+            subject=subject,
+            html=html,
+            pdf_content=pdf_content,
+            pdf_filename=f"{order.numero}.pdf",
+        )
+        record.estado = status
+        record.error = None
+
+        if order.estado == "BORRADOR":
+            order.estado = "ENVIADA"
+
+        self.db.commit()
+    except Exception as error:
+        record.estado = "ERROR"
+        record.error = str(error)[:4000]
+        self.db.commit()
+        raise ConflictException(
+            "No fue posible enviar el correo: "
+            f"{error}"
+        ) from error
+
+    self.db.refresh(record)
+    return record
+
+
+class PurchasingDashboardService:
+    ACTIVE_PURCHASE_STATUSES = {
+        "APROBADA",
+        "RECIBIDA_PARCIAL",
+        "RECIBIDA_TOTAL",
+    }
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    def _count_orders(self, status: str) -> int:
+        value = self.db.scalar(
+            select(sa.func.count(PurchaseOrder.id)).where(
+                PurchaseOrder.estado == status
+            )
+        )
+        return int(value or 0)
+
+    def replenishment_suggestions(
+        self,
+        *,
+        limit: int = 100,
+    ):
+        preferred_subquery = (
+            select(
+                SupplierPart.repuesto_id.label("repuesto_id"),
+                SupplierPart.proveedor_id.label("proveedor_id"),
+                SupplierPart.precio_ultimo.label("precio_ultimo"),
+                SupplierPart.plazo_entrega_dias.label(
+                    "plazo_entrega_dias"
+                ),
+                sa.func.row_number()
+                .over(
+                    partition_by=SupplierPart.repuesto_id,
+                    order_by=(
+                        SupplierPart.es_preferido.desc(),
+                        SupplierPart.precio_ultimo.asc(),
+                        SupplierPart.updated_at.desc(),
+                    ),
+                )
+                .label("position"),
+            )
+            .subquery()
+        )
+
+        stmt = (
+            select(
+                Repuesto,
+                Supplier,
+                preferred_subquery.c.precio_ultimo,
+                preferred_subquery.c.plazo_entrega_dias,
+            )
+            .outerjoin(
+                preferred_subquery,
+                sa.and_(
+                    preferred_subquery.c.repuesto_id == Repuesto.id,
+                    preferred_subquery.c.position == 1,
+                ),
+            )
+            .outerjoin(
+                Supplier,
+                Supplier.id == preferred_subquery.c.proveedor_id,
+            )
+            .where(
+                Repuesto.activo.is_(True),
+                Repuesto.stock_minimo.is_not(None),
+                Repuesto.stock <= Repuesto.stock_minimo,
+            )
+            .order_by(
+                Repuesto.stock.asc(),
+                Repuesto.nombre.asc(),
+            )
+            .limit(limit)
+        )
+
+        rows = self.db.execute(stmt).all()
+        result = []
+
+        for part, supplier, reference_price, lead_days in rows:
+            current = float(part.stock or 0)
+            minimum = float(part.stock_minimo or 0)
+            maximum = (
+                float(part.stock_maximo)
+                if part.stock_maximo is not None
+                else None
+            )
+            target = maximum if maximum is not None else minimum * 2
+            suggested = max(target - current, 0)
+
+            result.append(
+                {
+                    "repuesto_id": part.id,
+                    "codigo": part.codigo,
+                    "nombre": part.nombre,
+                    "marca": part.marca,
+                    "stock_actual": current,
+                    "stock_minimo": minimum,
+                    "stock_maximo": maximum,
+                    "cantidad_sugerida": round(suggested, 4),
+                    "proveedor_preferido_id": (
+                        supplier.id if supplier else None
+                    ),
+                    "proveedor_preferido": (
+                        supplier.razon_social if supplier else None
+                    ),
+                    "precio_referencia": (
+                        float(reference_price)
+                        if reference_price is not None
+                        else None
+                    ),
+                    "plazo_entrega_dias": (
+                        int(lead_days)
+                        if lead_days is not None
+                        else None
+                    ),
+                }
+            )
+
+        return result
+
+    def dashboard(self):
+        now = datetime.utcnow()
+        month_start = datetime(now.year, now.month, 1)
+
+        purchase_total = self.db.scalar(
+            select(
+                sa.func.coalesce(
+                    sa.func.sum(PurchaseOrder.total),
+                    0,
+                )
+            ).where(
+                PurchaseOrder.fecha_emision >= month_start,
+                PurchaseOrder.estado.in_(
+                    self.ACTIVE_PURCHASE_STATUSES
+                ),
+            )
+        )
+
+        active_suppliers = self.db.scalar(
+            select(sa.func.count(Supplier.id)).where(
+                Supplier.activo.is_(True)
+            )
+        )
+
+        critical_stock = self.db.scalar(
+            select(sa.func.count(Repuesto.id)).where(
+                Repuesto.activo.is_(True),
+                Repuesto.stock_minimo.is_not(None),
+                Repuesto.stock <= Repuesto.stock_minimo,
+            )
+        )
+
+        no_stock = self.db.scalar(
+            select(sa.func.count(Repuesto.id)).where(
+                Repuesto.activo.is_(True),
+                Repuesto.stock <= 0,
+            )
+        )
+
+        partial = self._count_orders("RECIBIDA_PARCIAL")
+        approved = self._count_orders("APROBADA")
+
+        return {
+            "resumen": {
+                "proveedores_activos": int(active_suppliers or 0),
+                "ordenes_borrador": self._count_orders("BORRADOR"),
+                "ordenes_enviadas": self._count_orders("ENVIADA"),
+                "ordenes_aprobadas": approved,
+                "ordenes_recepcion_parcial": partial,
+                "ordenes_pendientes_recepcion": approved + partial,
+                "compras_mes": float(purchase_total or 0),
+                "stock_critico": int(critical_stock or 0),
+                "sin_stock": int(no_stock or 0),
+            },
+            "reposicion": self.replenishment_suggestions(limit=20),
+        }
+
+
+class PurchaseRequisitionService:
+    EDITABLE_STATUS = "BORRADOR"
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    @staticmethod
+    def _options():
+        return (
+            selectinload(PurchaseRequisition.items)
+            .selectinload(PurchaseRequisitionItem.repuesto),
+            selectinload(PurchaseRequisition.orden_compra),
+        )
+
+    def list(
+        self,
+        *,
+        estado: str | None = None,
+        prioridad: str | None = None,
+    ):
+        stmt = select(PurchaseRequisition).options(
+            *self._options()
+        )
+
+        if estado:
+            stmt = stmt.where(
+                PurchaseRequisition.estado == estado
+            )
+
+        if prioridad:
+            stmt = stmt.where(
+                PurchaseRequisition.prioridad == prioridad
+            )
+
+        stmt = stmt.order_by(
+            PurchaseRequisition.created_at.desc(),
+            PurchaseRequisition.id.desc(),
+        )
+        return list(
+            self.db.scalars(stmt).unique().all()
+        )
+
+    def get(self, requisition_id: int):
+        stmt = (
+            select(PurchaseRequisition)
+            .options(*self._options())
+            .where(
+                PurchaseRequisition.id == requisition_id
+            )
+        )
+        requisition = self.db.scalar(stmt)
+
+        if requisition is None:
+            raise NotFoundException(
+                "Solicitud de compra",
+                requisition_id,
+            )
+
+        return requisition
+
+    def _next_number(self) -> str:
+        last_id = self.db.scalar(
+            select(
+                sa.func.max(PurchaseRequisition.id)
+            )
+        ) or 0
+        return f"SC-{last_id + 1:06d}"
+
+    def _build_items(self, values):
+        items = []
+
+        for item in values:
+            part = self.db.get(
+                Repuesto,
+                item.repuesto_id,
+            )
+
+            if part is None:
+                raise NotFoundException(
+                    "Repuesto",
+                    item.repuesto_id,
+                )
+
+            items.append(
+                PurchaseRequisitionItem(
+                    repuesto_id=item.repuesto_id,
+                    descripcion=item.descripcion.strip(),
+                    cantidad=float(item.cantidad),
+                    observaciones=(
+                        item.observaciones or ""
+                    ).strip() or None,
+                    urgencia=item.urgencia,
+                )
+            )
+
+        return items
+
+    def create(self, data, current_user):
+        requisition = PurchaseRequisition(
+            numero=self._next_number(),
+            estado="BORRADOR",
+            prioridad=data.prioridad,
+            centro_costo=(
+                data.centro_costo or ""
+            ).strip() or None,
+            motivo=data.motivo.strip(),
+            observaciones=(
+                data.observaciones or ""
+            ).strip() or None,
+            solicitado_por_id=current_user.id,
+            items=self._build_items(data.items),
+        )
+
+        self.db.add(requisition)
+        self.db.commit()
+        return self.get(requisition.id)
+
+    def update(
+        self,
+        requisition_id: int,
+        data: PurchaseRequisitionUpdate,
+    ):
+        requisition = self.get(requisition_id)
+
+        if requisition.estado != self.EDITABLE_STATUS:
+            raise ConflictException(
+                "Solo una solicitud en borrador "
+                "puede modificarse."
+            )
+
+        values = data.model_dump(exclude_unset=True)
+
+        for field in (
+            "prioridad",
+            "centro_costo",
+            "motivo",
+            "observaciones",
+        ):
+            if field in values:
+                value = values[field]
+                if isinstance(value, str):
+                    value = value.strip() or None
+                setattr(requisition, field, value)
+
+        if data.items is not None:
+            requisition.items.clear()
+            requisition.items = self._build_items(
+                data.items
+            )
+
+        self.db.commit()
+        return self.get(requisition.id)
+
+    def submit(
+        self,
+        requisition_id: int,
+        current_user,
+    ):
+        requisition = self.get(requisition_id)
+
+        if requisition.estado != "BORRADOR":
+            raise ConflictException(
+                "Solo un borrador puede solicitarse."
+            )
+
+        if not requisition.items:
+            raise ConflictException(
+                "La solicitud debe contener ítems."
+            )
+
+        requisition.estado = "SOLICITADA"
+        requisition.solicitada_en = datetime.utcnow()
+        requisition.solicitado_por_id = current_user.id
+
+        self.db.commit()
+        return self.get(requisition.id)
+
+    def approve(
+        self,
+        requisition_id: int,
+        current_user,
+    ):
+        requisition = self.get(requisition_id)
+
+        if requisition.estado != "SOLICITADA":
+            raise ConflictException(
+                "Solo una solicitud enviada "
+                "puede aprobarse."
+            )
+
+        requisition.estado = "APROBADA"
+        requisition.aprobada_en = datetime.utcnow()
+        requisition.aprobado_por_id = current_user.id
+        requisition.motivo_rechazo = None
+
+        self.db.commit()
+        return self.get(requisition.id)
+
+    def reject(
+        self,
+        requisition_id: int,
+        reason: str,
+        current_user,
+    ):
+        requisition = self.get(requisition_id)
+
+        if requisition.estado != "SOLICITADA":
+            raise ConflictException(
+                "Solo una solicitud enviada "
+                "puede rechazarse."
+            )
+
+        requisition.estado = "RECHAZADA"
+        requisition.rechazada_en = datetime.utcnow()
+        requisition.rechazado_por_id = current_user.id
+        requisition.motivo_rechazo = reason.strip()
+
+        self.db.commit()
+        return self.get(requisition.id)
+
+    def cancel(
+        self,
+        requisition_id: int,
+        current_user,
+    ):
+        requisition = self.get(requisition_id)
+
+        if requisition.estado in {
+            "CONVERTIDA_OC",
+            "ANULADA",
+        }:
+            raise ConflictException(
+                "La solicitud ya no puede anularse."
+            )
+
+        requisition.estado = "ANULADA"
+        self.db.commit()
+        return self.get(requisition.id)
+
+    def convert(
+        self,
+        requisition_id: int,
+        data: PurchaseRequisitionConvert,
+        current_user,
+    ):
+        requisition = self.get(requisition_id)
+
+        if requisition.estado != "APROBADA":
+            raise ConflictException(
+                "Solo una solicitud aprobada "
+                "puede convertirse en OC."
+            )
+
+        supplier = self.db.get(
+            Supplier,
+            data.proveedor_id,
+        )
+
+        if supplier is None:
+            raise NotFoundException(
+                "Proveedor",
+                data.proveedor_id,
+            )
+
+        purchase_items = []
+
+        for request_item in requisition.items:
+            catalog_item = self.db.scalar(
+                select(SupplierPart).where(
+                    SupplierPart.proveedor_id
+                    == supplier.id,
+                    SupplierPart.repuesto_id
+                    == request_item.repuesto_id,
+                )
+            )
+
+            unit_price = (
+                float(catalog_item.precio_ultimo or 0)
+                if catalog_item is not None
+                else float(
+                    request_item.repuesto.costo or 0
+                )
+            )
+
+            total = round(
+                float(request_item.cantidad)
+                * unit_price,
+                2,
+            )
+
+            purchase_items.append(
+                PurchaseOrderItem(
+                    repuesto_id=request_item.repuesto_id,
+                    descripcion=request_item.descripcion,
+                    cantidad=float(request_item.cantidad),
+                    precio_unitario=unit_price,
+                    descuento=0,
+                    total=total,
+                )
+            )
+
+        order = PurchaseOrder(
+            numero=PurchaseOrderService(
+                self.db
+            )._next_number(),
+            proveedor_id=supplier.id,
+            estado="BORRADOR",
+            fecha_entrega_estimada=(
+                data.fecha_entrega_estimada
+            ),
+            observaciones=(
+                data.observaciones
+                or requisition.observaciones
+                or ""
+            ).strip() or None,
+            descuento=0,
+            created_by_id=current_user.id,
+            items=purchase_items,
+        )
+
+        PurchaseOrderService(
+            self.db
+        )._recalculate(order)
+
+        self.db.add(order)
+        self.db.flush()
+
+        requisition.estado = "CONVERTIDA_OC"
+        requisition.convertida_en = datetime.utcnow()
+        requisition.convertido_por_id = current_user.id
+        requisition.orden_compra_id = order.id
+
+        self.db.commit()
+        return self.get(requisition.id)
+
+
+class AccountsPayableService:
+    EDITABLE_STATUSES = {
+        "PENDIENTE",
+        "PARCIAL",
+        "VENCIDA",
+    }
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    @staticmethod
+    def _options():
+        return (
+            selectinload(SupplierInvoice.proveedor),
+            selectinload(SupplierInvoice.orden_compra),
+            selectinload(SupplierInvoice.pagos),
+        )
+
+    def _refresh_status(
+        self,
+        invoice: SupplierInvoice,
+    ) -> None:
+        invoice.pagado = round(
+            sum(
+                float(payment.monto or 0)
+                for payment in invoice.pagos
+            ),
+            2,
+        )
+        invoice.saldo = round(
+            max(
+                float(invoice.total or 0)
+                - float(invoice.pagado or 0),
+                0,
+            ),
+            2,
+        )
+
+        if invoice.estado == "ANULADA":
+            return
+
+        if invoice.saldo <= 0.009:
+            invoice.estado = "PAGADA"
+        elif invoice.pagado > 0:
+            invoice.estado = "PARCIAL"
+        elif invoice.fecha_vencimiento < datetime.utcnow():
+            invoice.estado = "VENCIDA"
+        else:
+            invoice.estado = "PENDIENTE"
+
+    def _next_invoice_number(self) -> str:
+        last_id = self.db.scalar(
+            select(sa.func.max(SupplierInvoice.id))
+        ) or 0
+        return f"FP-{last_id + 1:06d}"
+
+    def _next_payment_number(self) -> str:
+        last_id = self.db.scalar(
+            select(sa.func.max(SupplierPayment.id))
+        ) or 0
+        return f"PP-{last_id + 1:06d}"
+
+    def list_invoices(
+        self,
+        *,
+        estado: str | None = None,
+        proveedor_id: int | None = None,
+    ):
+        stmt = select(SupplierInvoice).options(
+            *self._options()
+        )
+
+        if estado:
+            stmt = stmt.where(
+                SupplierInvoice.estado == estado
+            )
+
+        if proveedor_id:
+            stmt = stmt.where(
+                SupplierInvoice.proveedor_id
+                == proveedor_id
+            )
+
+        stmt = stmt.order_by(
+            SupplierInvoice.fecha_vencimiento.asc(),
+            SupplierInvoice.id.desc(),
+        )
+
+        invoices = list(
+            self.db.scalars(stmt).unique().all()
+        )
+
+        changed = False
+        for invoice in invoices:
+            previous = invoice.estado
+            self._refresh_status(invoice)
+            changed = changed or previous != invoice.estado
+
+        if changed:
+            self.db.commit()
+
+        return invoices
+
+    def get_invoice(self, invoice_id: int):
+        stmt = (
+            select(SupplierInvoice)
+            .options(*self._options())
+            .where(
+                SupplierInvoice.id == invoice_id
+            )
+        )
+        invoice = self.db.scalar(stmt)
+
+        if invoice is None:
+            raise NotFoundException(
+                "Factura de proveedor",
+                invoice_id,
+            )
+
+        previous = invoice.estado
+        self._refresh_status(invoice)
+
+        if previous != invoice.estado:
+            self.db.commit()
+
+        return invoice
+
+    def create_invoice(
+        self,
+        data: SupplierInvoiceCreate,
+        current_user,
+    ):
+        supplier = self.db.get(
+            Supplier,
+            data.proveedor_id,
+        )
+
+        if supplier is None:
+            raise NotFoundException(
+                "Proveedor",
+                data.proveedor_id,
+            )
+
+        if data.orden_compra_id is not None:
+            order = self.db.get(
+                PurchaseOrder,
+                data.orden_compra_id,
+            )
+            if order is None:
+                raise NotFoundException(
+                    "Orden de compra",
+                    data.orden_compra_id,
+                )
+            if order.proveedor_id != supplier.id:
+                raise ConflictException(
+                    "La orden de compra pertenece "
+                    "a otro proveedor."
+                )
+
+        duplicate = self.db.scalar(
+            select(SupplierInvoice).where(
+                SupplierInvoice.proveedor_id
+                == supplier.id,
+                SupplierInvoice.folio
+                == data.folio.strip(),
+                SupplierInvoice.estado != "ANULADA",
+            )
+        )
+
+        if duplicate is not None:
+            raise ConflictException(
+                "Ya existe una factura activa con "
+                "ese folio para el proveedor."
+            )
+
+        expected_total = round(
+            float(data.neto) + float(data.iva),
+            2,
+        )
+        declared_total = round(float(data.total), 2)
+
+        if abs(expected_total - declared_total) > 1:
+            raise ConflictException(
+                "El total debe coincidir con neto más IVA."
+            )
+
+        invoice = SupplierInvoice(
+            numero_interno=self._next_invoice_number(),
+            folio=data.folio.strip(),
+            tipo_documento=data.tipo_documento,
+            proveedor_id=supplier.id,
+            orden_compra_id=data.orden_compra_id,
+            fecha_emision=data.fecha_emision,
+            fecha_vencimiento=data.fecha_vencimiento,
+            neto=round(float(data.neto), 2),
+            iva=round(float(data.iva), 2),
+            total=declared_total,
+            pagado=0,
+            saldo=declared_total,
+            estado=(
+                "VENCIDA"
+                if data.fecha_vencimiento
+                < datetime.utcnow()
+                else "PENDIENTE"
+            ),
+            referencia=(
+                data.referencia or ""
+            ).strip() or None,
+            observaciones=(
+                data.observaciones or ""
+            ).strip() or None,
+            registrado_por_id=current_user.id,
+        )
+
+        self.db.add(invoice)
+        self.db.commit()
+        return self.get_invoice(invoice.id)
+
+    def update_invoice(
+        self,
+        invoice_id: int,
+        data: SupplierInvoiceUpdate,
+    ):
+        invoice = self.get_invoice(invoice_id)
+
+        if invoice.estado not in self.EDITABLE_STATUSES:
+            raise ConflictException(
+                "Solo una factura pendiente, parcial "
+                "o vencida puede modificarse."
+            )
+
+        values = data.model_dump(exclude_unset=True)
+
+        if "proveedor_id" in values:
+            supplier = self.db.get(
+                Supplier,
+                values["proveedor_id"],
+            )
+            if supplier is None:
+                raise NotFoundException(
+                    "Proveedor",
+                    values["proveedor_id"],
+                )
+
+        for field, value in values.items():
+            if isinstance(value, str):
+                value = value.strip() or None
+            setattr(invoice, field, value)
+
+        if (
+            invoice.orden_compra_id is not None
+            and invoice.proveedor_id is not None
+        ):
+            order = self.db.get(
+                PurchaseOrder,
+                invoice.orden_compra_id,
+            )
+            if order is None:
+                raise NotFoundException(
+                    "Orden de compra",
+                    invoice.orden_compra_id,
+                )
+            if order.proveedor_id != invoice.proveedor_id:
+                raise ConflictException(
+                    "La orden seleccionada corresponde "
+                    "a otro proveedor."
+                )
+
+        expected_total = round(
+            float(invoice.neto or 0)
+            + float(invoice.iva or 0),
+            2,
+        )
+        invoice.total = round(
+            float(invoice.total or expected_total),
+            2,
+        )
+
+        if abs(expected_total - invoice.total) > 1:
+            raise ConflictException(
+                "El total debe coincidir con neto más IVA."
+            )
+
+        self._refresh_status(invoice)
+        self.db.commit()
+        return self.get_invoice(invoice.id)
+
+    def register_payment(
+        self,
+        invoice_id: int,
+        data: SupplierPaymentCreate,
+        current_user,
+    ):
+        invoice = self.get_invoice(invoice_id)
+
+        if invoice.estado in {
+            "PAGADA",
+            "ANULADA",
+        }:
+            raise ConflictException(
+                "La factura no admite nuevos pagos."
+            )
+
+        amount = round(float(data.monto), 2)
+
+        if amount > float(invoice.saldo or 0) + 0.009:
+            raise ConflictException(
+                "El pago supera el saldo pendiente."
+            )
+
+        payment = SupplierPayment(
+            numero=self._next_payment_number(),
+            factura_id=invoice.id,
+            fecha_pago=(
+                data.fecha_pago or datetime.utcnow()
+            ),
+            monto=amount,
+            medio_pago=data.medio_pago,
+            banco=(
+                data.banco or ""
+            ).strip() or None,
+            referencia=(
+                data.referencia or ""
+            ).strip() or None,
+            observaciones=(
+                data.observaciones or ""
+            ).strip() or None,
+            registrado_por_id=current_user.id,
+        )
+
+        invoice.pagos.append(payment)
+        self.db.flush()
+        self._refresh_status(invoice)
+        self.db.commit()
+        return self.get_invoice(invoice.id)
+
+    def cancel_invoice(
+        self,
+        invoice_id: int,
+    ):
+        invoice = self.get_invoice(invoice_id)
+
+        if invoice.pagos:
+            raise ConflictException(
+                "No se puede anular una factura "
+                "que contiene pagos."
+            )
+
+        invoice.estado = "ANULADA"
+        invoice.saldo = 0
+        self.db.commit()
+        return self.get_invoice(invoice.id)
+
+    def dashboard(self):
+        now = datetime.utcnow()
+        month_start = datetime(
+            now.year,
+            now.month,
+            1,
+        )
+        seven_days = now + sa.text(
+            "INTERVAL '7 day'"
+        )
+
+        invoices = self.list_invoices()
+        active = [
+            invoice
+            for invoice in invoices
+            if invoice.estado != "ANULADA"
+        ]
+
+        pending = [
+            invoice
+            for invoice in active
+            if invoice.estado in {
+                "PENDIENTE",
+                "PARCIAL",
+                "VENCIDA",
+            }
+        ]
+
+        overdue = [
+            invoice
+            for invoice in pending
+            if invoice.fecha_vencimiento < now
+        ]
+
+        due_soon = [
+            invoice
+            for invoice in pending
+            if now <= invoice.fecha_vencimiento
+            <= now.replace(
+                day=now.day
+            ) + __import__("datetime").timedelta(
+                days=7
+            )
+        ]
+
+        payments_month = self.db.scalar(
+            select(
+                sa.func.coalesce(
+                    sa.func.sum(SupplierPayment.monto),
+                    0,
+                )
+            ).where(
+                SupplierPayment.fecha_pago >= month_start
+            )
+        )
+
+        paid_invoices_month = self.db.scalar(
+            select(
+                sa.func.count(SupplierInvoice.id)
+            ).where(
+                SupplierInvoice.estado == "PAGADA",
+                SupplierInvoice.updated_at >= month_start,
+            )
+        )
+
+        upcoming = sorted(
+            pending,
+            key=lambda invoice: (
+                invoice.fecha_vencimiento,
+                invoice.id,
+            ),
+        )[:15]
+
+        return {
+            "resumen": {
+                "total_pendiente": round(
+                    sum(
+                        float(invoice.saldo or 0)
+                        for invoice in pending
+                    ),
+                    2,
+                ),
+                "total_vencido": round(
+                    sum(
+                        float(invoice.saldo or 0)
+                        for invoice in overdue
+                    ),
+                    2,
+                ),
+                "vence_7_dias": round(
+                    sum(
+                        float(invoice.saldo or 0)
+                        for invoice in due_soon
+                    ),
+                    2,
+                ),
+                "facturas_pendientes": len(pending),
+                "facturas_vencidas": len(overdue),
+                "facturas_pagadas_mes": int(
+                    paid_invoices_month or 0
+                ),
+                "pagos_mes": float(
+                    payments_month or 0
+                ),
+            },
+            "proximos_vencimientos": upcoming,
+        }
+
+
+class ThreeWayMatchService:
+    TOLERANCE_PERCENT = 2.0
+    TOLERANCE_AMOUNT = 1000.0
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    @staticmethod
+    def _difference_percent(
+        expected: float,
+        actual: float,
+    ) -> float:
+        if abs(expected) <= 0.009:
+            return 0.0 if abs(actual) <= 0.009 else 100.0
+
+        return round(
+            abs(actual - expected)
+            / abs(expected)
+            * 100,
+            2,
+        )
+
+    def match_invoice(self, invoice_id: int):
+        invoice = AccountsPayableService(
+            self.db
+        ).get_invoice(invoice_id)
+
+        observations: list[str] = []
+        lines: list[dict] = []
+
+        if invoice.orden_compra_id is None:
+            return {
+                "factura_id": invoice.id,
+                "factura_folio": invoice.folio,
+                "factura_total": float(invoice.total or 0),
+                "orden_compra_id": None,
+                "orden_numero": None,
+                "orden_total": 0,
+                "total_recibido_valorizado": 0,
+                "diferencia_factura_oc": float(
+                    invoice.total or 0
+                ),
+                "diferencia_factura_recepcion": float(
+                    invoice.total or 0
+                ),
+                "porcentaje_diferencia_oc": 100,
+                "porcentaje_diferencia_recepcion": 100,
+                "recepcion_completa": False,
+                "proveedor_coincide": False,
+                "resultado": "SIN_OC",
+                "observaciones": [
+                    "La factura no tiene una orden de compra asociada."
+                ],
+                "lineas": [],
+            }
+
+        order = PurchaseOrderService(
+            self.db
+        ).get(invoice.orden_compra_id)
+
+        supplier_matches = (
+            invoice.proveedor_id
+            == order.proveedor_id
+        )
+
+        if not supplier_matches:
+            observations.append(
+                "El proveedor de la factura no coincide "
+                "con el proveedor de la orden."
+            )
+
+        received_value = 0.0
+        fully_received = True
+
+        for item in order.items:
+            ordered = float(item.cantidad or 0)
+            received = float(
+                item.cantidad_recibida or 0
+            )
+            pending = max(ordered - received, 0)
+            unit_price = float(
+                item.precio_unitario or 0
+            )
+            received_value += received * unit_price
+
+            if pending > 0.0001:
+                fully_received = False
+                quantity_status = "PENDIENTE"
+            elif received > ordered + 0.0001:
+                quantity_status = "EXCESO"
+                observations.append(
+                    f"El ítem {item.descripcion} presenta "
+                    "sobre-recepción."
+                )
+            else:
+                quantity_status = "COMPLETO"
+
+            lines.append(
+                {
+                    "orden_item_id": item.id,
+                    "repuesto_id": item.repuesto_id,
+                    "codigo": (
+                        item.repuesto.codigo
+                        if item.repuesto
+                        else str(item.repuesto_id)
+                    ),
+                    "descripcion": item.descripcion,
+                    "cantidad_ordenada": ordered,
+                    "cantidad_recibida": received,
+                    "cantidad_pendiente": pending,
+                    "precio_unitario_oc": unit_price,
+                    "total_oc": float(item.total or 0),
+                    "estado_cantidad": quantity_status,
+                }
+            )
+
+        order_total = float(order.total or 0)
+        invoice_total = float(invoice.total or 0)
+        received_value = round(received_value, 2)
+
+        difference_order = round(
+            invoice_total - order_total,
+            2,
+        )
+        difference_receipt = round(
+            invoice_total - received_value,
+            2,
+        )
+
+        percent_order = self._difference_percent(
+            order_total,
+            invoice_total,
+        )
+        percent_receipt = self._difference_percent(
+            received_value,
+            invoice_total,
+        )
+
+        order_inside_tolerance = (
+            abs(difference_order)
+            <= self.TOLERANCE_AMOUNT
+            or percent_order
+            <= self.TOLERANCE_PERCENT
+        )
+        receipt_inside_tolerance = (
+            abs(difference_receipt)
+            <= self.TOLERANCE_AMOUNT
+            or percent_receipt
+            <= self.TOLERANCE_PERCENT
+        )
+
+        if not fully_received:
+            observations.append(
+                "La orden todavía tiene cantidades "
+                "pendientes de recepción."
+            )
+
+        if not order_inside_tolerance:
+            observations.append(
+                "El total de la factura difiere del total "
+                "de la orden fuera de tolerancia."
+            )
+
+        if not receipt_inside_tolerance:
+            observations.append(
+                "El total de la factura difiere del valor "
+                "recibido fuera de tolerancia."
+            )
+
+        if (
+            supplier_matches
+            and fully_received
+            and order_inside_tolerance
+            and receipt_inside_tolerance
+        ):
+            result = "CONCILIADA"
+        elif (
+            not supplier_matches
+            or percent_order > 10
+            or percent_receipt > 10
+        ):
+            result = "BLOQUEADA"
+        else:
+            result = "ADVERTENCIA"
+
+        return {
+            "factura_id": invoice.id,
+            "factura_folio": invoice.folio,
+            "factura_total": invoice_total,
+            "orden_compra_id": order.id,
+            "orden_numero": order.numero,
+            "orden_total": order_total,
+            "total_recibido_valorizado": received_value,
+            "diferencia_factura_oc": difference_order,
+            "diferencia_factura_recepcion": (
+                difference_receipt
+            ),
+            "porcentaje_diferencia_oc": percent_order,
+            "porcentaje_diferencia_recepcion": (
+                percent_receipt
+            ),
+            "recepcion_completa": fully_received,
+            "proveedor_coincide": supplier_matches,
+            "resultado": result,
+            "observaciones": observations,
+            "lineas": lines,
+        }
+
+    def summary(self):
+        invoices = AccountsPayableService(
+            self.db
+        ).list_invoices()
+
+        results = [
+            self.match_invoice(invoice.id)
+            for invoice in invoices
+            if invoice.estado != "ANULADA"
+        ]
+
+        return {
+            "conciliadas": sum(
+                item["resultado"] == "CONCILIADA"
+                for item in results
+            ),
+            "con_advertencias": sum(
+                item["resultado"] == "ADVERTENCIA"
+                for item in results
+            ),
+            "bloqueadas": sum(
+                item["resultado"] == "BLOQUEADA"
+                for item in results
+            ),
+            "sin_orden_compra": sum(
+                item["resultado"] == "SIN_OC"
+                for item in results
+            ),
+            "monto_con_diferencias": round(
+                sum(
+                    abs(
+                        float(
+                            item[
+                                "diferencia_factura_oc"
+                            ]
+                        )
+                    )
+                    for item in results
+                    if item["resultado"]
+                    in {
+                        "ADVERTENCIA",
+                        "BLOQUEADA",
+                        "SIN_OC",
+                    }
+                ),
+                2,
+            ),
+            "resultados": results,
+        }

@@ -1,0 +1,13 @@
+{
+  "project": "C:\\Users\\elgon\\Desktop\\SGG",
+  "checks": {
+    "backend_main": true,
+    "backend_env": true,
+    "backend_requirements": true,
+    "frontend_package": true,
+    "frontend_node_modules": true,
+    "alembic_ini": true,
+    "python_executable": "C:\\Users\\elgon\\Desktop\\SGG\\backend\\venv\\Scripts\\python.exe"
+  },
+  "warnings": []
+}

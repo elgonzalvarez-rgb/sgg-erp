@@ -1,0 +1,228 @@
+.sgg-finance-page {
+  --sgg-finance-accent: #4fa3ff;
+  --sgg-finance-success: #35c478;
+  --sgg-finance-warning: #f2b84b;
+  --sgg-finance-danger: #ef6461;
+  --sgg-finance-panel: rgba(31, 44, 61, 0.94);
+  --sgg-finance-border: rgba(145, 169, 198, 0.25);
+  width: 100%;
+  min-width: 0;
+  position: relative;
+  padding-bottom: 32px;
+}
+
+.sgg-finance-page::before {
+  content: "";
+  display: block;
+  width: 72px;
+  height: 4px;
+  margin-bottom: 18px;
+  border-radius: 999px;
+  background:
+    linear-gradient(
+      90deg,
+      var(--sgg-finance-accent),
+      var(--sgg-finance-success)
+    );
+  box-shadow:
+    0 0 18px rgba(79, 163, 255, 0.32);
+}
+
+.sgg-finance-page h1,
+.sgg-finance-page h2,
+.sgg-finance-page .MuiTypography-h4 {
+  letter-spacing: -0.025em;
+}
+
+.sgg-finance-page .MuiCard-root {
+  border-color:
+    var(--sgg-finance-border);
+  background:
+    linear-gradient(
+      155deg,
+      rgba(31, 44, 61, 0.98),
+      rgba(24, 35, 51, 0.94)
+    );
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.16);
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.sgg-finance-page
+  .MuiCard-root:hover {
+  border-color:
+    rgba(79, 163, 255, 0.42);
+}
+
+.sgg-finance-page
+  .MuiCardContent-root {
+  padding: 24px;
+}
+
+.sgg-finance-page
+  .MuiCardContent-root:last-child {
+  padding-bottom: 24px;
+}
+
+.sgg-finance-page
+  .MuiTableContainer-root {
+  border:
+    1px solid var(--sgg-finance-border);
+  border-radius: 12px;
+  background:
+    rgba(22, 33, 48, 0.88);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.14);
+}
+
+.sgg-finance-page
+  .MuiTableHead-root
+  .MuiTableCell-root {
+  color: #dbe8f7;
+  background:
+    rgba(53, 76, 103, 0.78);
+  font-size: 0.77rem;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-bottom-color:
+    rgba(145, 169, 198, 0.3);
+}
+
+.sgg-finance-page
+  .MuiTableBody-root
+  .MuiTableRow-root {
+  transition:
+    background-color 140ms ease;
+}
+
+.sgg-finance-page
+  .MuiTableBody-root
+  .MuiTableRow-root:hover {
+  background-color:
+    rgba(79, 163, 255, 0.075);
+}
+
+.sgg-finance-page
+  .MuiTableCell-root {
+  border-bottom-color:
+    rgba(145, 169, 198, 0.16);
+  vertical-align: middle;
+}
+
+.sgg-finance-page
+  .MuiOutlinedInput-root,
+.sgg-finance-page
+  .MuiAutocomplete-inputRoot {
+  background-color:
+    rgba(10, 19, 31, 0.46);
+}
+
+.sgg-finance-page
+  .MuiInputLabel-root {
+  max-width:
+    calc(100% - 24px);
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+  font-weight: 650;
+}
+
+.sgg-finance-page
+  .MuiInputLabel-shrink {
+  padding-inline: 5px;
+  border-radius: 4px;
+  background-color:
+    rgba(31, 44, 61, 0.98);
+}
+
+.sgg-finance-page
+  .MuiFormControl-root {
+  min-width: 0;
+}
+
+.sgg-finance-page
+  .MuiButton-root {
+  min-height: 42px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.sgg-finance-page
+  .MuiChip-root {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.sgg-finance-page
+  .MuiTabs-root {
+  min-height: 46px;
+  padding-inline: 6px;
+  border:
+    1px solid var(--sgg-finance-border);
+  border-radius: 10px;
+  background:
+    rgba(20, 31, 46, 0.72);
+}
+
+.sgg-finance-page
+  .MuiTab-root {
+  min-height: 44px;
+  font-weight: 700;
+  text-transform: none;
+}
+
+.sgg-finance-page
+  .MuiAlert-root {
+  border:
+    1px solid rgba(145, 169, 198, 0.22);
+}
+
+.sgg-finance-page
+  .MuiDialog-paper {
+  border:
+    1px solid var(--sgg-finance-border);
+}
+
+.sgg-finance-page
+  .MuiDialogTitle-root {
+  padding-bottom: 12px;
+  font-weight: 800;
+}
+
+.sgg-finance-page
+  .MuiDialogActions-root {
+  padding: 16px 24px 22px;
+}
+
+.sgg-finance-page
+  .MuiCircularProgress-root {
+  color:
+    var(--sgg-finance-accent);
+}
+
+@media (max-width: 899px) {
+  .sgg-finance-page::before {
+    width: 56px;
+    margin-bottom: 14px;
+  }
+
+  .sgg-finance-page
+    .MuiCardContent-root {
+    padding: 18px;
+  }
+
+  .sgg-finance-page
+    .MuiCardContent-root:last-child {
+    padding-bottom: 18px;
+  }
+
+  .sgg-finance-page
+    .MuiTableContainer-root {
+    border-radius: 10px;
+  }
+}

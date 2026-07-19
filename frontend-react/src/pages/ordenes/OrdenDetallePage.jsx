@@ -46,6 +46,13 @@ import {
   obtenerTransicionesOrden,
 } from "../../api/workOrdersApi";
 import { crearCotizacion, listarCotizaciones } from "../../api/quotesApi";
+import WorkExecutionPanel from "./WorkExecutionPanel";
+import InventoryConsumptionPanel from "./InventoryConsumptionPanel";
+import OrdenTimeline from "../../components/ordenes/OrdenTimeline";
+import ReceptionPhotosPanel from "./ReceptionPhotosPanel";
+import TechnicalClosurePanel from "./TechnicalClosurePanel";
+import FinancialClosurePanel from "./FinancialClosurePanel";
+import { useAuth } from "../../context/AuthContext";
 
 
 function msg(error, fallback) {
@@ -61,9 +68,13 @@ function money(value) {
   });
 }
 
+const clean = (value) => String(value ?? "").trim();
+
 export default function OrdenDetallePage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { usuario } = useAuth();
+  const isMechanic = usuario?.role?.code === "TECNICO";
   const [ot, setOt] = useState(null);
   const [transitionData, setTransitionData] = useState(null);
   const [mecanicos, setMecanicos] = useState([]);
@@ -89,7 +100,7 @@ export default function OrdenDetallePage() {
     try {
       const [data, mechanics, transitionInfo] = await Promise.all([
         obtenerOrdenTrabajo(id),
-        listarMecanicos(),
+        isMechanic ? Promise.resolve([]) : listarMecanicos(),
         obtenerTransicionesOrden(id),
       ]);
       setOt(data);
@@ -105,7 +116,7 @@ export default function OrdenDetallePage() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, isMechanic]);
 
   useEffect(() => {
     load();
@@ -118,13 +129,14 @@ export default function OrdenDetallePage() {
 
   const isEditable = transitionData?.editable !== false;
   const isTerminal = transitionData?.terminal === true;
+  const isInternal = ot?.modalidad_operacion === "MANTENIMIENTO_ACTIVO_PROPIO";
 
   const diagnosisDirty = useMemo(() => {
     if (!ot) return false;
 
     return (
-      diagnosis.trim() !== (ot.diagnostico || "").trim()
-      || observations.trim() !== (ot.observaciones || "").trim()
+      clean(diagnosis) !== clean(ot.diagnostico)
+      || clean(observations) !== clean(ot.observaciones)
     );
   }, [diagnosis, observations, ot]);
 
@@ -190,8 +202,8 @@ export default function OrdenDetallePage() {
 
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate("/ot")} sx={{ mb: 2 }}>
-        Volver a órdenes
+      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(isMechanic ? "/mi-trabajo" : "/ot")} sx={{ mb: 2 }}>
+        {isMechanic ? "Volver a mi trabajo" : "Volver a órdenes"}
       </Button>
 
       <Stack sx={{ flexDirection: { xs: "column", md: "row" }, justifyContent: "space-between", gap: 2, mb: 3 }}>
@@ -204,7 +216,10 @@ export default function OrdenDetallePage() {
         <Stack sx={{ flexDirection: "row", flexWrap: "wrap", gap: 1 }}>
           <Chip color="info" label={ot.estado} />
           <Chip variant="outlined" label={ot.prioridad} />
-          <Button
+          {isInternal && (
+            <Chip color="success" label="Activo propio · Sin cobro" />
+          )}
+          {!isInternal && !isMechanic && <Button
             variant="outlined"
             startIcon={<EngineeringIcon />}
             disabled={!isEditable}
@@ -215,25 +230,55 @@ export default function OrdenDetallePage() {
             }}
           >
             {ot.mecanico ? "Reasignar mecánico" : "Asignar mecánico"}
-          </Button>
-          <Button
+          </Button>}
+          {!isMechanic && !isInternal && <Button
             variant="outlined"
             startIcon={<RequestQuoteIcon />}
-            disabled={saving || !(ot.diagnostico || "").trim()}
+            disabled={saving || !clean(ot.diagnostico)}
             onClick={openOrCreateQuote}
           >
             Cotización
-          </Button>
-          <Button
+          </Button>}
+          {!isMechanic && <Button
             variant="contained"
             startIcon={<SyncAltIcon />}
             disabled={!transitions.length || !isEditable}
             onClick={() => setStatusOpen(true)}
           >
             Cambiar estado
-          </Button>
+          </Button>}
         </Stack>
       </Stack>
+
+      {isInternal && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Flujo interno Ecoser: esta OT documenta mantenimiento de un activo propio. No genera cotización, cobro ni facturación; los repuestos se registran como consumo interno.
+        </Alert>
+      )}
+
+      <OrdenTimeline order={ot} />
+
+      <ReceptionPhotosPanel
+        receptionId={ot.recepcion_id}
+        editable={isEditable}
+      />
+
+      <TechnicalClosurePanel workOrderId={id} receptionId={ot.recepcion_id} role={usuario?.role?.code} onChanged={load} />
+
+      {!isInternal && <FinancialClosurePanel workOrderId={id} role={usuario?.role?.code} onChanged={load} />}
+
+      <InventoryConsumptionPanel
+        workOrderId={id}
+        editable={isEditable}
+        onChanged={load}
+      />
+
+      <WorkExecutionPanel
+        workOrderId={id}
+        mechanicAssigned={Boolean(ot.mecanico?.id)}
+        editable={isEditable}
+        onChanged={load}
+      />
 
       {isTerminal && (
         <Alert
@@ -253,7 +298,7 @@ export default function OrdenDetallePage() {
               <Divider sx={{ my: 2 }} />
               <Stack sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2,1fr)" }, gap: 2 }}>
                 <Box><Typography color="text.secondary">Descripción de falla</Typography><Typography>{ot.descripcion || "—"}</Typography></Box>
-                <Box><Typography color="text.secondary">Mecánico asignado</Typography><Typography>{ot.mecanico?.nombre || "Sin asignar"}</Typography></Box>
+                <Box><Typography color="text.secondary">Técnico asignado</Typography><Typography>{ot.mecanico?.nombre || "Sin asignar"}</Typography></Box>
                 <Box><Typography color="text.secondary">Kilometraje</Typography><Typography>{Number(ot.kilometraje || 0).toLocaleString("es-CL")} km</Typography></Box>
                 <Box><Typography color="text.secondary">Ingreso</Typography><Typography>{new Date(ot.fecha_ingreso).toLocaleString("es-CL")}</Typography></Box>
               </Stack>
@@ -276,14 +321,14 @@ export default function OrdenDetallePage() {
                   }
                   disabled={
                     saving
-                    || diagnosis.trim().length < 3
+                    || clean(diagnosis).length < 3
                     || !diagnosisDirty
                     || !isEditable
                   }
                   onClick={() => action(
                     () => actualizarDiagnostico(id, {
-                      diagnostico: diagnosis.trim(),
-                      observaciones: observations.trim() || null,
+                      diagnostico: clean(diagnosis),
+                      observaciones: clean(observations) || null,
                     }),
                     "Diagnóstico e historial actualizados.",
                   )}
@@ -306,10 +351,12 @@ export default function OrdenDetallePage() {
                   <Stack key={item.id} sx={{ flexDirection: { xs: "column", sm: "row" }, justifyContent: "space-between", gap: 1, borderBottom: "1px solid", borderColor: "divider", pb: 1.5 }}>
                     <Box>
                       <Typography sx={{ fontWeight: 600 }}>{item.descripcion}</Typography>
-                      <Typography variant="body2" color="text.secondary">{item.mecanico?.nombre} · {item.horas} h × {money(item.valor_hora)}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {item.mecanico?.nombre} · {item.horas} h{isInternal ? " · Registro técnico" : ` × ${money(item.valor_hora)}`}
+                      </Typography>
                     </Box>
                     <Stack sx={{ flexDirection: "row", alignItems: "center", gap: 1 }}>
-                      <Typography sx={{ fontWeight: 700 }}>{money(item.subtotal)}</Typography>
+                      {!isInternal && <Typography sx={{ fontWeight: 700 }}>{money(item.subtotal)}</Typography>}
                       <IconButton disabled={!isEditable} color="error" onClick={() => action(() => eliminarManoObra(id, item.id), "Mano de obra eliminada.")}><DeleteIcon /></IconButton>
                     </Stack>
                   </Stack>
@@ -330,10 +377,12 @@ export default function OrdenDetallePage() {
                   <Stack key={item.id} sx={{ flexDirection: { xs: "column", sm: "row" }, justifyContent: "space-between", gap: 1, borderBottom: "1px solid", borderColor: "divider", pb: 1.5 }}>
                     <Box>
                       <Typography sx={{ fontWeight: 600 }}>{item.descripcion || "Repuesto"}</Typography>
-                      <Typography variant="body2" color="text.secondary">{item.cantidad} × {money(item.precio)}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {item.cantidad} unidad(es){isInternal ? " · Consumo interno" : ` × ${money(item.precio)}`}
+                      </Typography>
                     </Box>
                     <Stack sx={{ flexDirection: "row", alignItems: "center", gap: 1 }}>
-                      <Typography sx={{ fontWeight: 700 }}>{money(item.total)}</Typography>
+                      {!isInternal && <Typography sx={{ fontWeight: 700 }}>{money(item.total)}</Typography>}
                       <IconButton disabled={!isEditable} color="error" onClick={() => action(() => eliminarRepuesto(id, item.id), "Repuesto eliminado.")}><DeleteIcon /></IconButton>
                     </Stack>
                   </Stack>
@@ -349,7 +398,7 @@ export default function OrdenDetallePage() {
               <Typography variant="h6">Flujo de la OT</Typography>
               <Divider sx={{ my: 2 }} />
               <Stack sx={{ gap: 1.5 }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", }}>
                   <Typography color="text.secondary">Estado actual</Typography>
                   <Chip color={isTerminal ? "default" : "primary"} label={ot.estado} />
                 </Stack>
@@ -371,7 +420,7 @@ export default function OrdenDetallePage() {
                             p: 1.5,
                           }}
                         >
-                          <Stack direction="row" alignItems="center" gap={1}>
+                          <Stack direction="row" gap={1} sx={{ alignItems: "center", }}>
                             <CheckCircleIcon
                               fontSize="small"
                               color={missing.length ? "disabled" : "success"}
@@ -402,20 +451,20 @@ export default function OrdenDetallePage() {
             </CardContent>
           </Card>
 
-          <Card>
+          {!isInternal && <Card>
             <CardContent>
               <Typography variant="h6">Resumen económico</Typography>
               <Divider sx={{ my: 2 }} />
               <Stack sx={{ gap: 1 }}>
-                <Stack direction="row" justifyContent="space-between"><Typography>Subtotal</Typography><Typography>{money(ot.subtotal)}</Typography></Stack>
+                <Stack direction="row" sx={{ justifyContent: "space-between", }}><Typography>Subtotal</Typography><Typography>{money(ot.subtotal)}</Typography></Stack>
                 <TextField disabled={!isEditable} fullWidth type="number" label="Descuento" value={discount} onChange={(e) => setDiscount(e.target.value)} sx={{ my: 1 }} />
                 <Button variant="outlined" disabled={saving || !isEditable} onClick={() => action(() => actualizarDescuento(id, Number(discount || 0)), "Descuento actualizado.")}>Aplicar descuento</Button>
-                <Stack direction="row" justifyContent="space-between"><Typography>IVA</Typography><Typography>{money(ot.iva)}</Typography></Stack>
+                <Stack direction="row" sx={{ justifyContent: "space-between", }}><Typography>IVA</Typography><Typography>{money(ot.iva)}</Typography></Stack>
                 <Divider />
-                <Stack direction="row" justifyContent="space-between"><Typography variant="h6">Total</Typography><Typography variant="h6">{money(ot.total)}</Typography></Stack>
+                <Stack direction="row" sx={{ justifyContent: "space-between", }}><Typography variant="h6">Total</Typography><Typography variant="h6">{money(ot.total)}</Typography></Stack>
               </Stack>
             </CardContent>
-          </Card>
+          </Card>}
 
           <Card>
             <CardContent>
@@ -450,7 +499,7 @@ export default function OrdenDetallePage() {
           const ok = await action(
             () => asignarMecanico(id, {
               mecanico_id: mechanicId ? Number(mechanicId) : null,
-              comentario: mechanicComment.trim() || null,
+              comentario: clean(mechanicComment) || null,
             }),
             mechanicId
               ? "Mecánico asignado e historial actualizado."
@@ -511,13 +560,13 @@ export default function OrdenDetallePage() {
           || (transitionData?.requirements?.[nextStatus] || []).length > 0
           || (
             transitionData?.comment_required_statuses?.includes(nextStatus)
-            && statusComment.trim().length < 5
+            && clean(statusComment).length < 5
           )
         } onClick={async () => {
           const ok = await action(
             () => cambiarEstadoOrden(id, {
               estado: nextStatus,
-              comentario: statusComment.trim() || null,
+              comentario: clean(statusComment) || null,
             }),
             "Estado actualizado.",
           );
@@ -532,13 +581,13 @@ export default function OrdenDetallePage() {
 
       <Dialog open={laborOpen} onClose={() => setLaborOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Agregar mano de obra</DialogTitle>
-        <DialogContent><Stack sx={{ gap: 2, mt: 1 }}><FormControl fullWidth><InputLabel>Mecánico</InputLabel><Select label="Mecánico" value={labor.mecanico_id} onChange={(e) => setLabor((v) => ({ ...v, mecanico_id: e.target.value }))}>{mecanicos.map((m) => <MenuItem key={m.id} value={m.id}>{m.nombre}</MenuItem>)}</Select></FormControl><TextField label="Trabajo realizado" value={labor.descripcion} onChange={(e) => setLabor((v) => ({ ...v, descripcion: e.target.value }))} /><TextField type="number" label="Horas" value={labor.horas} onChange={(e) => setLabor((v) => ({ ...v, horas: e.target.value }))} /><TextField type="number" label="Valor por hora" value={labor.valor_hora} onChange={(e) => setLabor((v) => ({ ...v, valor_hora: e.target.value }))} /></Stack></DialogContent>
+        <DialogContent><Stack sx={{ gap: 2, mt: 1 }}><FormControl fullWidth><InputLabel>Mecánico</InputLabel><Select label="Mecánico" value={labor.mecanico_id} onChange={(e) => setLabor((v) => ({ ...v, mecanico_id: e.target.value }))}>{mecanicos.map((m) => <MenuItem key={m.id} value={m.id}>{m.nombre}</MenuItem>)}</Select></FormControl><TextField label="Trabajo realizado" value={labor.descripcion} onChange={(e) => setLabor((v) => ({ ...v, descripcion: e.target.value }))} /><TextField type="number" label="Horas" value={labor.horas} onChange={(e) => setLabor((v) => ({ ...v, horas: e.target.value }))} />{!isInternal && <TextField type="number" label="Valor por hora" value={labor.valor_hora} onChange={(e) => setLabor((v) => ({ ...v, valor_hora: e.target.value }))} />}</Stack></DialogContent>
         <DialogActions><Button onClick={() => setLaborOpen(false)}>Cancelar</Button><Button variant="contained" disabled={saving || !labor.mecanico_id || labor.descripcion.trim().length < 3} onClick={async () => { if (await action(() => agregarManoObra(id, { mecanico_id: Number(labor.mecanico_id), descripcion: labor.descripcion, horas: Number(labor.horas), valor_hora: Number(labor.valor_hora) }), "Mano de obra agregada.")) { setLaborOpen(false); setLabor((v) => ({ ...v, descripcion: "", horas: 1, valor_hora: 0 })); } }}>Agregar</Button></DialogActions>
       </Dialog>
 
       <Dialog open={partOpen} onClose={() => setPartOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Agregar repuesto</DialogTitle>
-        <DialogContent><Stack sx={{ gap: 2, mt: 1 }}><TextField label="Descripción" value={part.descripcion} onChange={(e) => setPart((v) => ({ ...v, descripcion: e.target.value }))} /><TextField type="number" label="Cantidad" value={part.cantidad} onChange={(e) => setPart((v) => ({ ...v, cantidad: e.target.value }))} /><TextField type="number" label="Precio unitario" value={part.precio} onChange={(e) => setPart((v) => ({ ...v, precio: e.target.value }))} /></Stack></DialogContent>
+        <DialogContent><Stack sx={{ gap: 2, mt: 1 }}><TextField label="Descripción" value={part.descripcion} onChange={(e) => setPart((v) => ({ ...v, descripcion: e.target.value }))} /><TextField type="number" label="Cantidad" value={part.cantidad} onChange={(e) => setPart((v) => ({ ...v, cantidad: e.target.value }))} />{!isInternal && <TextField type="number" label="Precio unitario" value={part.precio} onChange={(e) => setPart((v) => ({ ...v, precio: e.target.value }))} />}</Stack></DialogContent>
         <DialogActions><Button onClick={() => setPartOpen(false)}>Cancelar</Button><Button variant="contained" disabled={saving || part.descripcion.trim().length < 2} onClick={async () => { if (await action(() => agregarRepuesto(id, { descripcion: part.descripcion, cantidad: Number(part.cantidad), precio: Number(part.precio) }), "Repuesto agregado.")) { setPartOpen(false); setPart({ descripcion: "", cantidad: 1, precio: 0 }); } }}>Agregar</Button></DialogActions>
       </Dialog>
 

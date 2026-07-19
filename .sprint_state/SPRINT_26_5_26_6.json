@@ -1,0 +1,15 @@
+{
+  "release": "SPRINT_26_5_26_6",
+  "project": "C:\\Users\\elgon\\Desktop\\SGG",
+  "backup": "C:\\Users\\elgon\\Desktop\\_SGG_RELEASE_BACKUPS\\SPRINT_26_5_26_6_20260717_183636",
+  "files": [
+    {
+      "path": "frontend-react/src/pages/taller/ControlTallerPage.jsx",
+      "existed": true
+    },
+    {
+      "path": "frontend-react/src/components/taller/QualityDeliveryPanel.jsx",
+      "existed": false
+    }
+  ]
+}

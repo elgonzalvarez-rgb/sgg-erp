@@ -1,0 +1,220 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+
+class SupplierBase(BaseModel):
+    rut: str = Field(min_length=7, max_length=20)
+    razon_social: str = Field(min_length=2, max_length=200)
+    nombre_fantasia: str | None = Field(default=None, max_length=200)
+    giro: str | None = Field(default=None, max_length=200)
+    contacto: str | None = Field(default=None, max_length=150)
+    telefono: str | None = Field(default=None, max_length=40)
+    email: EmailStr | None = None
+    sitio_web: str | None = Field(default=None, max_length=250)
+    direccion: str | None = Field(default=None, max_length=300)
+    comuna: str | None = Field(default=None, max_length=100)
+    ciudad: str | None = Field(default=None, max_length=100)
+    region: str | None = Field(default=None, max_length=100)
+    banco: str | None = Field(default=None, max_length=120)
+    tipo_cuenta: str | None = Field(default=None, max_length=80)
+    numero_cuenta: str | None = Field(default=None, max_length=100)
+    condicion_pago: str | None = Field(default=None, max_length=120)
+    dias_credito: int = Field(default=0, ge=0, le=365)
+    plazo_entrega_dias: int = Field(default=0, ge=0, le=365)
+    observaciones: str | None = Field(default=None, max_length=4000)
+    activo: bool = True
+
+    @field_validator("rut", "razon_social")
+    @classmethod
+    def normalize_required(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("El campo es obligatorio.")
+        return value.upper() if "." in value or "-" in value else value
+
+
+class SupplierCreate(SupplierBase):
+    pass
+
+
+class SupplierUpdate(BaseModel):
+    rut: str | None = Field(default=None, min_length=7, max_length=20)
+    razon_social: str | None = Field(default=None, min_length=2, max_length=200)
+    nombre_fantasia: str | None = None
+    giro: str | None = None
+    contacto: str | None = None
+    telefono: str | None = None
+    email: EmailStr | None = None
+    sitio_web: str | None = None
+    direccion: str | None = None
+    comuna: str | None = None
+    ciudad: str | None = None
+    region: str | None = None
+    banco: str | None = None
+    tipo_cuenta: str | None = None
+    numero_cuenta: str | None = None
+    condicion_pago: str | None = None
+    dias_credito: int | None = Field(default=None, ge=0, le=365)
+    plazo_entrega_dias: int | None = Field(default=None, ge=0, le=365)
+    observaciones: str | None = None
+    activo: bool | None = None
+
+
+class SupplierRead(SupplierBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SupplierPartCreate(BaseModel):
+    repuesto_id: int = Field(gt=0)
+    codigo_proveedor: str | None = Field(default=None, max_length=100)
+    precio_ultimo: float = Field(default=0, ge=0)
+    plazo_entrega_dias: int = Field(default=0, ge=0, le=365)
+    compra_minima: float = Field(default=1, gt=0)
+    es_preferido: bool = False
+    observaciones: str | None = Field(default=None, max_length=2000)
+
+
+class PartSummary(BaseModel):
+    id: int
+    codigo: str
+    nombre: str
+    marca: str | None
+    stock: float
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SupplierPartRead(BaseModel):
+    id: int
+    proveedor_id: int
+    repuesto_id: int
+    codigo_proveedor: str | None
+    precio_ultimo: float
+    plazo_entrega_dias: int
+    compra_minima: float
+    es_preferido: bool
+    observaciones: str | None
+    updated_at: datetime
+    repuesto: PartSummary
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PurchaseOrderItemCreate(BaseModel):
+    repuesto_id: int = Field(gt=0)
+    descripcion: str = Field(min_length=2, max_length=300)
+    cantidad: float = Field(gt=0)
+    precio_unitario: float = Field(ge=0)
+    descuento: float = Field(default=0, ge=0)
+
+
+class PurchaseOrderCreate(BaseModel):
+    proveedor_id: int = Field(gt=0)
+    fecha_entrega_estimada: datetime | None = None
+    observaciones: str | None = Field(default=None, max_length=4000)
+    descuento: float = Field(default=0, ge=0)
+    items: list[PurchaseOrderItemCreate] = Field(min_length=1)
+
+
+class PurchaseOrderUpdate(BaseModel):
+    proveedor_id: int | None = Field(default=None, gt=0)
+    fecha_entrega_estimada: datetime | None = None
+    observaciones: str | None = Field(default=None, max_length=4000)
+    descuento: float | None = Field(default=None, ge=0)
+    items: list[PurchaseOrderItemCreate] | None = None
+
+
+class PurchaseOrderItemRead(BaseModel):
+    id: int
+    repuesto_id: int
+    descripcion: str
+    cantidad: float
+    precio_unitario: float
+    descuento: float
+    total: float
+    cantidad_recibida: float
+    cantidad_pendiente: float = 0
+    repuesto: PartSummary
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SupplierSummary(BaseModel):
+    id: int
+    rut: str
+    razon_social: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PurchaseOrderRead(BaseModel):
+    id: int
+    numero: str
+    proveedor_id: int
+    estado: str
+    fecha_emision: datetime
+    fecha_entrega_estimada: datetime | None
+    moneda: str
+    observaciones: str | None
+    subtotal: float
+    descuento: float
+    iva: float
+    total: float
+    created_at: datetime
+    updated_at: datetime
+    proveedor: SupplierSummary
+    items: list[PurchaseOrderItemRead] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PurchaseReceiptItemCreate(BaseModel):
+    orden_item_id: int = Field(gt=0)
+    cantidad: float = Field(gt=0)
+
+
+class PurchaseReceiptCreate(BaseModel):
+    documento_referencia: str | None = Field(
+        default=None,
+        max_length=120,
+    )
+    observaciones: str | None = Field(
+        default=None,
+        max_length=4000,
+    )
+    items: list[PurchaseReceiptItemCreate] = Field(
+        min_length=1,
+    )
+
+
+class PurchaseReceiptItemRead(BaseModel):
+    id: int
+    orden_item_id: int
+    repuesto_id: int
+    cantidad: float
+    costo_unitario: float
+    stock_anterior: float
+    stock_nuevo: float
+    repuesto: PartSummary
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PurchaseReceiptRead(BaseModel):
+    id: int
+    numero: str
+    orden_compra_id: int
+    fecha_recepcion: datetime
+    documento_referencia: str | None
+    observaciones: str | None
+    recibido_por_id: int
+    created_at: datetime
+    items: list[PurchaseReceiptItemRead] = Field(
+        default_factory=list,
+    )
+
+    model_config = ConfigDict(from_attributes=True)

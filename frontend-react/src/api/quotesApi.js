@@ -9,6 +9,12 @@ export async function listarCotizaciones(params = {}) {
   return unwrap(response);
 }
 
+
+export async function obtenerResumenCotizaciones() {
+  const response = await api.get("/quotes/summary");
+  return unwrap(response);
+}
+
 export async function obtenerCotizacion(id) {
   const response = await api.get(`/quotes/${id}`);
   return unwrap(response);

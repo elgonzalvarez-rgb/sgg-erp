@@ -1,0 +1,15 @@
+{
+  "files": [
+    "backend/app/modules/purchasing/api.py",
+    "backend/app/modules/purchasing/schemas.py",
+    "backend/app/modules/purchasing/service.py",
+    "frontend-react/src/components/compras/threeWayMatch/MatchDetailDialog.jsx",
+    "frontend-react/src/components/compras/threeWayMatch/MatchSummaryCards.jsx",
+    "frontend-react/src/components/compras/threeWayMatch/MatchTable.jsx",
+    "frontend-react/src/components/compras/threeWayMatch/utils.js",
+    "frontend-react/src/components/layouts/Sidebar.jsx",
+    "frontend-react/src/pages/compras/ConciliacionComprasPage.jsx",
+    "frontend-react/src/router/AppRouter.jsx",
+    "frontend-react/src/services/purchasingApi.js"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "release": "SGG Sprint 26.7 + 26.8",
+  "backup": "C:\\Users\\elgon\\Desktop\\_SGG_RELEASE_BACKUPS\\sprint_26_7_26_8_20260717_185638",
+  "files": [
+    "frontend-react/src/pages/operacion/OperacionIntegralPage.jsx",
+    "frontend-react/src/pages/taller/ControlTallerPage.jsx",
+    "frontend-react/src/components/layouts/Sidebar.jsx",
+    "frontend-react/src/router/AppRouter.jsx",
+    "backend/app/modules/work_orders/repository.py",
+    "backend/app/modules/work_orders/schemas.py",
+    "backend/app/modules/work_orders/service.py",
+    "backend/app/models/orden_trabajo.py"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "files": [
+    "backend/app/modules/purchasing/api.py",
+    "backend/app/modules/purchasing/models.py",
+    "backend/app/modules/purchasing/schemas.py",
+    "backend/app/modules/purchasing/service.py",
+    "backend/migrations/versions/20260715_0020_purchasing_budgets.py",
+    "frontend-react/src/components/compras/budgets/BudgetControlTable.jsx",
+    "frontend-react/src/components/compras/budgets/BudgetDialog.jsx",
+    "frontend-react/src/components/compras/budgets/BudgetSummaryCards.jsx",
+    "frontend-react/src/components/compras/budgets/utils.js",
+    "frontend-react/src/components/layouts/Sidebar.jsx",
+    "frontend-react/src/pages/compras/PresupuestoComprasPage.jsx",
+    "frontend-react/src/router/AppRouter.jsx",
+    "frontend-react/src/services/purchasingApi.js"
+  ]
+}

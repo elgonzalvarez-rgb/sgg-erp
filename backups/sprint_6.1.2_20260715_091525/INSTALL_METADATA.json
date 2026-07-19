@@ -1,0 +1,12 @@
+{
+  "files": [
+    "backend/app/communications/email/purchase_order_mailer.py",
+    "backend/app/modules/purchasing/api.py",
+    "backend/app/modules/purchasing/models.py",
+    "backend/app/modules/purchasing/schemas.py",
+    "backend/app/modules/purchasing/service.py",
+    "backend/migrations/versions/20260715_0015_purchase_order_emails.py",
+    "frontend-react/src/pages/compras/OrdenCompraDetallePage.jsx",
+    "frontend-react/src/services/purchasingApi.js"
+  ]
+}

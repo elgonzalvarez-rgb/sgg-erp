@@ -7,6 +7,7 @@ from app.core.security import crear_token, verificar_password
 from app.models.usuario import Usuario
 from app.modules.security.models import Role
 from app.schemas.auth import RoleSession, UsuarioSesion
+from app.modules.security.session_service import SessionService
 
 
 class AuthService:
@@ -29,15 +30,15 @@ class AuthService:
         self.db.refresh(usuario)
         return usuario
 
-    @staticmethod
-    def generar_access_token(usuario: Usuario) -> str:
-        return crear_token(
-            {
-                "sub": str(usuario.id),
-                "correo": usuario.correo,
-                "role": usuario.role.code,
-            }
-        )
+    def autenticar_por_id(self, user_id: int) -> Usuario:
+        usuario=self.db.scalar(select(Usuario).options(selectinload(Usuario.role).selectinload(Role.permissions)).where(Usuario.id==user_id,Usuario.activo.is_(True)))
+        if usuario is None or usuario.role is None or not usuario.role.active:
+            from app.core.exceptions import UnauthorizedException
+            raise UnauthorizedException("Usuario inactivo o inexistente.")
+        return usuario
+
+    def generar_sesion(self, usuario: Usuario, user_agent: str | None = None, ip: str | None = None) -> tuple[str, str]:
+        return SessionService(self.db).create(usuario.id, user_agent, ip)
 
     @staticmethod
     def to_session(usuario: Usuario) -> UsuarioSesion:

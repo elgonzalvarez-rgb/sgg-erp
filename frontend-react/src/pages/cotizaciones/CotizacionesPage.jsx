@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -7,13 +7,23 @@ import {
   CardContent,
   Chip,
   CircularProgress,
-  Divider,
+  InputAdornment,
+  MenuItem,
   Stack,
+  TextField,
   Typography,
 } from "@mui/material";
 import DescriptionIcon from "@mui/icons-material/Description";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import SearchIcon from "@mui/icons-material/Search";
+import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import { useNavigate } from "react-router-dom";
-import { listarCotizaciones } from "../../api/quotesApi";
+import {
+  listarCotizaciones,
+  obtenerResumenCotizaciones,
+} from "../../api/quotesApi";
+
+const STATUSES = ["TODAS", "BORRADOR", "ENVIADA", "APROBADA", "RECHAZADA"];
 
 function money(value) {
   return Number(value || 0).toLocaleString("es-CL", {
@@ -23,16 +33,48 @@ function money(value) {
   });
 }
 
+function statusColor(status) {
+  if (status === "APROBADA") return "success";
+  if (status === "RECHAZADA") return "error";
+  if (status === "ENVIADA") return "warning";
+  return "default";
+}
+
+function KpiCard({ label, value, helper, icon }) {
+  return (
+    <Card variant="outlined">
+      <CardContent>
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Box sx={{ color: "primary.main", display: "flex" }}>{icon}</Box>
+          <Box>
+            <Typography variant="caption" color="text.secondary">{label}</Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800 }}>{value}</Typography>
+            <Typography variant="caption" color="text.secondary">{helper}</Typography>
+          </Box>
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function CotizacionesPage() {
   const navigate = useNavigate();
   const [quotes, setQuotes] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("TODAS");
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setQuotes(await listarCotizaciones());
+      const [quoteData, summaryData] = await Promise.all([
+        listarCotizaciones(),
+        obtenerResumenCotizaciones(),
+      ]);
+      setQuotes(quoteData || []);
+      setSummary(summaryData || null);
       setError("");
     } catch (requestError) {
       setError(
@@ -44,9 +86,20 @@ export default function CotizacionesPage() {
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return quotes.filter((quote) => {
+      const matchesStatus = status === "TODAS" || quote.estado === status;
+      const haystack = [
+        quote.numero,
+        quote.orden?.numero_ot,
+        quote.orden?.diagnostico,
+      ].filter(Boolean).join(" ").toLowerCase();
+      return matchesStatus && (!term || haystack.includes(term));
+    });
+  }, [quotes, search, status]);
 
   if (loading) {
     return (
@@ -58,64 +111,73 @@ export default function CotizacionesPage() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+      <Stack direction={{ xs: "column", md: "row" }} gap={2} sx={{ justifyContent: "space-between", alignItems: { md: "center" }, mb: 3 }}>
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700 }}>
-            Cotizaciones
-          </Typography>
+          <Typography variant="h4" sx={{ fontWeight: 800 }}>Cotizaciones</Typography>
           <Typography color="text.secondary">
-            Presupuestos comerciales vinculados a órdenes de trabajo.
+            Control comercial, seguimiento y aprobación de presupuestos del taller.
           </Typography>
         </Box>
+        <Button startIcon={<RefreshIcon />} variant="outlined" onClick={load}>Actualizar</Button>
       </Stack>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", xl: "repeat(4, 1fr)" }, gap: 2, mb: 3 }}>
+        <KpiCard label="Monto aprobado" value={money(summary?.monto_aprobado)} helper={`${summary?.cantidad_aprobada || 0} aprobadas`} icon={<TrendingUpIcon />} />
+        <KpiCard label="Pendiente de respuesta" value={money(summary?.monto_pendiente)} helper={`${summary?.cantidad_enviada || 0} enviadas`} icon={<DescriptionIcon />} />
+        <KpiCard label="Conversión" value={`${summary?.conversion || 0}%`} helper="Aprobadas sobre decisiones" icon={<TrendingUpIcon />} />
+        <KpiCard label="Total gestionado" value={money(summary?.monto_total)} helper={`${summary?.cantidad_total || 0} cotizaciones`} icon={<DescriptionIcon />} />
+      </Box>
+
+      <Card variant="outlined" sx={{ mb: 2 }}>
+        <CardContent>
+          <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+            <TextField
+              fullWidth
+              label="Buscar por cotización, OT o diagnóstico"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> }}
+            />
+            <TextField select label="Estado" value={status} onChange={(event) => setStatus(event.target.value)} sx={{ minWidth: 190 }}>
+              {STATUSES.map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}
+            </TextField>
+          </Stack>
+        </CardContent>
+      </Card>
+
       <Stack sx={{ gap: 2 }}>
-        {quotes.length ? quotes.map((quote) => (
-          <Card key={quote.id}>
+        {filtered.length ? filtered.map((quote) => (
+          <Card key={quote.id} variant="outlined">
             <CardContent>
-              <Stack
-                direction={{ xs: "column", md: "row" }}
-                justifyContent="space-between"
-                gap={2}
-              >
+              <Stack direction={{ xs: "column", md: "row" }} gap={2} sx={{ justifyContent: "space-between", alignItems: { md: "center" } }}>
                 <Box>
-                  <Stack direction="row" gap={1} alignItems="center">
+                  <Stack direction="row" gap={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
                     <DescriptionIcon color="primary" />
-                    <Typography variant="h6">{quote.numero}</Typography>
-                    <Chip size="small" label={quote.estado} />
+                    <Typography variant="h6" sx={{ fontWeight: 750 }}>{quote.numero}</Typography>
+                    <Chip size="small" color={statusColor(quote.estado)} label={quote.estado} />
                     <Chip size="small" variant="outlined" label={`v${quote.version}`} />
                   </Stack>
                   <Typography color="text.secondary" sx={{ mt: 1 }}>
                     {quote.orden?.numero_ot} · {quote.items?.length || 0} ítem(s)
                   </Typography>
+                  {quote.orden?.diagnostico && (
+                    <Typography variant="body2" sx={{ mt: 0.5 }} noWrap>{quote.orden.diagnostico}</Typography>
+                  )}
                 </Box>
-
-                <Stack direction="row" gap={2} alignItems="center">
+                <Stack direction="row" gap={2} sx={{ alignItems: "center", justifyContent: "space-between" }}>
                   <Box sx={{ textAlign: "right" }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Total
-                    </Typography>
-                    <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                      {money(quote.total)}
-                    </Typography>
+                    <Typography variant="caption" color="text.secondary">Total</Typography>
+                    <Typography variant="h6" sx={{ fontWeight: 800 }}>{money(quote.total)}</Typography>
                   </Box>
-                  <Button
-                    variant="contained"
-                    onClick={() => navigate(`/cotizaciones/${quote.id}`)}
-                  >
-                    Abrir
-                  </Button>
+                  <Button variant="contained" onClick={() => navigate(`/cotizaciones/${quote.id}`)}>Abrir</Button>
                 </Stack>
               </Stack>
-              <Divider sx={{ mt: 2 }} />
             </CardContent>
           </Card>
         )) : (
-          <Alert severity="info">
-            Aún no existen cotizaciones. Créala desde el detalle de una OT con diagnóstico.
-          </Alert>
+          <Alert severity="info">No hay cotizaciones para los filtros seleccionados.</Alert>
         )}
       </Stack>
     </Box>

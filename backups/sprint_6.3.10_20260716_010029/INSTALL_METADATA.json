@@ -1,0 +1,21 @@
+{
+  "files": [
+    "frontend-react/src/components/common/EmptyState.jsx",
+    "frontend-react/src/components/common/LoadingPanel.jsx",
+    "frontend-react/src/components/common/PageHeader.jsx",
+    "frontend-react/src/components/common/StatusChip.jsx",
+    "frontend-react/src/components/compras/budgets/utils.js",
+    "frontend-react/src/components/compras/cashFlowProjection/utils.js",
+    "frontend-react/src/components/compras/monthlyReports/utils.js",
+    "frontend-react/src/components/compras/treasury/utils.js",
+    "frontend-react/src/hooks/useAsyncAction.js",
+    "frontend-react/src/hooks/useNotice.js",
+    "frontend-react/src/pages/compras/FlujoCajaProyectadoPage.jsx",
+    "frontend-react/src/pages/compras/PresupuestoComprasPage.jsx",
+    "frontend-react/src/pages/compras/ReportesComprasPage.jsx",
+    "frontend-react/src/pages/compras/TesoreriaPage.jsx",
+    "frontend-react/src/utils/apiErrors.js",
+    "frontend-react/src/utils/collections.js",
+    "frontend-react/src/utils/formatters.js"
+  ]
+}

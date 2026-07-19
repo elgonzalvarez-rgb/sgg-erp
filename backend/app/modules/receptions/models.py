@@ -67,6 +67,13 @@ class Reception(Base):
         lazy="selectin",
         order_by="ReceptionAccessory.id",
     )
+    fotos = relationship(
+        "ReceptionPhoto",
+        back_populates="reception",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="ReceptionPhoto.id",
+    )
 
 
 class ReceptionChecklistItem(Base):
@@ -104,3 +111,25 @@ class ReceptionAccessory(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     reception = relationship("Reception", back_populates="accesorios")
+
+
+class ReceptionPhoto(Base):
+    __tablename__ = "reception_photos"
+
+    id = Column(Integer, primary_key=True)
+    reception_id = Column(
+        Integer,
+        ForeignKey("receptions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    filename = Column(String(255), nullable=False, unique=True)
+    original_name = Column(String(255), nullable=True)
+    content_type = Column(String(100), nullable=False)
+    caption = Column(String(500), nullable=True)
+    stage = Column(String(20), nullable=False, default="INICIAL", server_default="INICIAL", index=True)
+    created_by_id = Column(Integer, ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    reception = relationship("Reception", back_populates="fotos")
+    created_by = relationship("Usuario", foreign_keys=[created_by_id], lazy="joined")

@@ -1,0 +1,291 @@
+import { lazy, Suspense } from "react";
+import {
+  CircularProgress,
+  Stack,
+  Typography,
+} from "@mui/material";
+import {
+  BrowserRouter,
+  Route,
+  Routes,
+} from "react-router-dom";
+
+import Login from "../auth/Login";
+import PrivateRoute from "../auth/PrivateRoute";
+import PermissionRoute from "../auth/PermissionRoute";
+import MainLayout from "../components/layouts/MainLayout";
+
+/*
+ * Usuarios se importa directamente.
+ * Esto evita el error de React lazyInitializer
+ * que provocaba una pantalla blanca.
+ */
+import Usuarios from "../pages/Usuarios";
+
+const Dashboard = lazy(() =>
+  import("../pages/Dashboard/Dashboard"),
+);
+
+const RecepcionPage = lazy(() =>
+  import("../pages/recepcion/RecepcionPage"),
+);
+
+const OrdenesPage = lazy(() =>
+  import("../pages/ordenes/OrdenesPage"),
+);
+
+const OrdenDetallePage = lazy(() =>
+  import("../pages/ordenes/OrdenDetallePage"),
+);
+
+const NuevaOT = lazy(() =>
+  import("../pages/ot/NuevaOT"),
+);
+
+const ClientesPage = lazy(() =>
+  import("../pages/clientes/ClientesPage"),
+);
+
+const NuevoCliente = lazy(() =>
+  import("../pages/clientes/NuevoCliente"),
+);
+
+const VehiculosPage = lazy(() =>
+  import("../pages/vehiculos/VehiculosPage"),
+);
+
+const NuevoVehiculo = lazy(() =>
+  import("../pages/vehiculos/NuevoVehiculo"),
+);
+
+const EditarVehiculo = lazy(() =>
+  import("../pages/vehiculos/EditarVehiculo"),
+);
+
+const VehiculoDetalle = lazy(() =>
+  import("../pages/vehiculos/VehiculoDetalle"),
+);
+
+const InventarioPage = lazy(() =>
+  import("../pages/inventario/InventarioPage"),
+);
+
+const NuevoRepuesto = lazy(() =>
+  import("../pages/inventario/NuevoRepuesto"),
+);
+
+const EditarRepuesto = lazy(() =>
+  import("../pages/inventario/EditarRepuesto"),
+);
+
+const CotizacionesPage = lazy(() =>
+  import("../pages/cotizaciones/CotizacionesPage"),
+);
+
+const CotizacionDetallePage = lazy(() =>
+  import("../pages/cotizaciones/CotizacionDetallePage"),
+);
+
+const ImportacionDatosPage = lazy(() => import("../pages/importacion/ImportacionDatosPage"));
+
+const ProveedoresPage = lazy(() =>
+  import("../pages/compras/ProveedoresPage"),
+);
+
+const OrdenesCompraPage = lazy(() =>
+  import("../pages/compras/OrdenesCompraPage"),
+);
+
+const OrdenCompraDetallePage = lazy(() =>
+  import("../pages/compras/OrdenCompraDetallePage"),
+);
+
+const ComprasDashboardPage = lazy(() =>
+  import("../pages/compras/ComprasDashboardPage"),
+);
+
+const NotFound = lazy(() =>
+  import("../pages/NotFound"),
+);
+
+function Loader() {
+  return (
+    <Stack
+      sx={{
+        minHeight: "50vh",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 2,
+      }}
+    >
+      <CircularProgress />
+
+      <Typography color="text.secondary">
+        Cargando módulo...
+      </Typography>
+    </Stack>
+  );
+}
+
+export default function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<Loader />}>
+        <Routes>
+          <Route
+            path="/login"
+            element={<Login />}
+          />
+
+          <Route element={<PrivateRoute />}>
+            <Route element={<MainLayout />}>
+              <Route
+                index
+                element={<Dashboard />}
+              />
+
+              <Route
+                element={
+                  <PermissionRoute permission="receptions.view" />
+                }
+              >
+                <Route
+                  path="recepcion"
+                  element={<RecepcionPage />}
+                />
+              </Route>
+
+              <Route
+                element={
+                  <PermissionRoute permission="work_orders.view" />
+                }
+              >
+                <Route
+                  path="ot"
+                  element={<OrdenesPage />}
+                />
+
+                <Route
+                  path="ot/:id"
+                  element={<OrdenDetallePage />}
+                />
+              </Route>
+
+              <Route
+                element={
+                  <PermissionRoute permission="work_orders.view" />
+                }
+              >
+                <Route
+                  path="cotizaciones"
+                  element={<CotizacionesPage />}
+                />
+                <Route
+                  path="cotizaciones/:id"
+                  element={<CotizacionDetallePage />}
+                />
+              </Route>
+
+              <Route
+                element={
+                  <PermissionRoute permission="work_orders.create" />
+                }
+              >
+                <Route
+                  path="ot/nueva"
+                  element={<NuevaOT />}
+                />
+              </Route>
+
+              <Route
+                path="clientes"
+                element={<ClientesPage />}
+              />
+
+              <Route
+                path="clientes/nuevo"
+                element={<NuevoCliente />}
+              />
+
+              <Route
+                path="vehiculos"
+                element={<VehiculosPage />}
+              />
+
+              <Route
+                path="vehiculos/nuevo"
+                element={<NuevoVehiculo />}
+              />
+
+              <Route
+                path="vehiculos/editar/:id"
+                element={<EditarVehiculo />}
+              />
+
+              <Route
+                path="vehiculos/:id"
+                element={<VehiculoDetalle />}
+              />
+
+              <Route
+                path="inventario"
+                element={<InventarioPage />}
+              />
+
+              <Route
+                path="inventario/nuevo"
+                element={<NuevoRepuesto />}
+              />
+
+              <Route
+                path="inventario/editar/:id"
+                element={<EditarRepuesto />}
+              />
+
+              <Route path="importacion" element={<ImportacionDatosPage />} />
+
+              <Route
+                element={
+                  <PermissionRoute permission="inventory.view" />
+                }
+              >
+                <Route
+                  path="compras"
+                  element={<ComprasDashboardPage />}
+                />
+                <Route
+                  path="compras/proveedores"
+                  element={<ProveedoresPage />}
+                />
+                <Route
+                  path="compras/ordenes"
+                  element={<OrdenesCompraPage />}
+                />
+                <Route
+                  path="compras/ordenes/:id"
+                  element={<OrdenCompraDetallePage />}
+                />
+              </Route>
+
+              <Route
+                element={
+                  <PermissionRoute permission="users.view" />
+                }
+              >
+                <Route
+                  path="usuarios"
+                  element={<Usuarios />}
+                />
+              </Route>
+
+              <Route
+                path="*"
+                element={<NotFound />}
+              />
+            </Route>
+          </Route>
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  );
+}

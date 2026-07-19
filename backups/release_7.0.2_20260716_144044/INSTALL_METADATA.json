@@ -1,0 +1,18 @@
+{
+  "files": [
+    "frontend-react/src/pages/compras/ComprasDashboardPage.jsx",
+    "frontend-react/src/pages/compras/ConciliacionBancariaPage.jsx",
+    "frontend-react/src/pages/compras/ConciliacionComprasPage.jsx",
+    "frontend-react/src/pages/compras/ContabilidadGeneralPage.jsx",
+    "frontend-react/src/pages/compras/CuentasPorPagarPage.jsx",
+    "frontend-react/src/pages/compras/FlujoCajaProyectadoPage.jsx",
+    "frontend-react/src/pages/compras/OrdenesCompraPage.jsx",
+    "frontend-react/src/pages/compras/PresupuestoComprasPage.jsx",
+    "frontend-react/src/pages/compras/ProgramacionPagosPage.jsx",
+    "frontend-react/src/pages/compras/ProveedoresPage.jsx",
+    "frontend-react/src/pages/compras/ReportesComprasPage.jsx",
+    "frontend-react/src/pages/compras/SolicitudesCompraPage.jsx",
+    "frontend-react/src/pages/compras/TesoreriaPage.jsx",
+    "frontend-react/src/styles/financeVisual.css"
+  ]
+}

@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from uuid import uuid4
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -17,14 +18,15 @@ def hash_password(password: str) -> str:
     return pwd_context.hash(password)
 
 
-def crear_token(data: dict[str, Any], expires_minutes: int | None = None) -> str:
+def crear_token(data: dict[str, Any], expires_minutes: int | None = None, *, token_type: str = "access", jti: str | None = None) -> str:
     payload = data.copy()
     minutos = expires_minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES
     payload.update(
         {
             "exp": datetime.now(timezone.utc) + timedelta(minutes=minutos),
             "iat": datetime.now(timezone.utc),
-            "type": "access",
+            "type": token_type,
+            "jti": jti or str(uuid4()),
         }
     )
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)

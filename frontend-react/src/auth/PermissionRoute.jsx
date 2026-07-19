@@ -3,5 +3,5 @@ import { useAuth } from "../context/AuthContext";
 
 export default function PermissionRoute({ permission }) {
   const { hasPermission } = useAuth();
-  return hasPermission(permission) ? <Outlet /> : <Navigate to="/" replace />;
+  return hasPermission(permission) ? <Outlet /> : <Navigate to="/mi-operacion" replace />;
 }
