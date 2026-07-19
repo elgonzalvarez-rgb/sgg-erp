@@ -2,13 +2,13 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
-
 from app.schemas.orden_trabajo import (
     OrdenTrabajoCreate,
     OrdenTrabajoRead,
     OrdenTrabajoUpdate,
+    CierreTecnicoRequest,
+    CierreTecnicoResponse,
 )
-
 from app.services.orden_trabajo_service import (
     OrdenTrabajoService,
 )
@@ -52,13 +52,24 @@ def actualizar(
     )
 
 
-@router.post("/{orden_id}/cerrar")
+@router.post("/{orden_id}/cerrar", response_model=CierreTecnicoResponse)
 def cerrar_ot(
     orden_id: int,
+    datos_cierre: CierreTecnicoRequest,
     db: Session = Depends(get_db),
 ):
+    """
+    Cierra una orden de trabajo con validaciones técnicas.
+    
+    Valida:
+    - Campos obligatorios no vacíos
+    - Resultado válido (Operativo, En Reparación, Pendiente, Devuelto)
+    - No contiene texto basura
+    - Checklist completo
+    """
     return OrdenTrabajoService(db).cerrar_ot(
-        orden_id
+        orden_id,
+        datos_cierre
     )
 
 
